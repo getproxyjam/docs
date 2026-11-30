@@ -7,7 +7,7 @@ api: "POST /payments/payment-intents"
 Initiates a payment through a provider. Returns a redirect URL that you send the user to. Once the payment is confirmed by the provider webhook, your wallet is credited automatically.
 
 <Warning>
-  This endpoint requires an `Idempotency-Key` header. Requests without it will be rejected with `400`.
+  This endpoint requires an `Idempotency-Key` header. Requests without it, or with an empty one, are rejected with `422 VALIDATION_ERROR`.
 </Warning>
 
 ## Headers
@@ -22,8 +22,8 @@ Initiates a payment through a provider. Returns a redirect URL that you send the
   Payment provider ID from `GET /payments/providers`.
 </ParamField>
 
-<ParamField body="amount" type="number" required>
-  Amount in USD to deposit. Must meet the provider's `min_amount`.
+<ParamField body="amount" type="integer" required>
+  Amount to deposit, **in cents**: `2000` means $20.00. Must be between the provider's `min_amount` and `max_amount`, which are in cents too.
 </ParamField>
 
 <ParamField body="currency" type="string" required>
@@ -48,8 +48,8 @@ Initiates a payment through a provider. Returns a redirect URL that you send the
   URL to redirect the user to complete the payment.
 </ResponseField>
 
-<ResponseField name="amount" type="number">
-  Confirmed amount in USD.
+<ResponseField name="amount" type="integer">
+  Confirmed amount, **in cents**.
 </ResponseField>
 
 <ResponseField name="currency" type="string">
@@ -75,7 +75,7 @@ curl -X POST https://api.proxyjam.com/public/v1/payments/payment-intents \
   -H "Idempotency-Key: 550e8400-e29b-41d4-a716-446655440002" \
   -d '{
     "provider_id": "cryptocloud",
-    "amount": 20.0,
+    "amount": 2000,
     "currency": "USD"
   }'
 ```
@@ -85,7 +85,7 @@ curl -X POST https://api.proxyjam.com/public/v1/payments/payment-intents \
   "payment_intent_id": "pi_abc123",
   "provider": "cryptocloud",
   "redirect_url": "https://pay.cryptocloud.plus/invoice/abc123",
-  "amount": 20.0,
+  "amount": 2000,
   "currency": "USD",
   "status": "pending"
 }

@@ -49,7 +49,8 @@ comes back in the same shape. There is no second format to special-case.
 | `VALIDATION_ERROR` | `422` | The request body or a parameter failed validation. |
 | `UNAUTHORIZED` | `401` | Missing, expired, or malformed credentials. |
 | `FORBIDDEN` | `403` | Authenticated, but not allowed — including a feature that is off for your account. |
-| `NOT_FOUND` | `404` | No such resource, or it belongs to someone else. |
+| `NOT_FOUND` | `404` | No such resource or path, or the resource belongs to someone else. |
+| `METHOD_NOT_ALLOWED` | `405` | The path exists but does not take this method. The `Allow` header lists the methods it does take. |
 | `CONFLICT` | `409` | A business rule refused the request: a duplicate, or an `Idempotency-Key` reused for a different payload. |
 | `INSUFFICIENT_FUNDS` | `409` | Not enough balance. `details.required` is the amount needed. |
 | `MOBILE_PORTS_EXHAUSTED` | `409` | Mobile rotating proxies are out of stock for now. Refused before the order is created, so nothing is charged; try again later. |
