@@ -335,7 +335,7 @@ carries a `price` in the row's `currency`). Use `id` as `offer_id` in
 
 | Tool | Arguments | Purpose |
 | --- | --- | --- |
-| `list_my_orders` | `status?`, `limit=50` (max 100), `offset=0`, `response_format` | Paginated list of your orders. |
+| `list_my_orders` | `status?`, `limit=50` (max 100), `cursor?`, `offset=0` (deprecated), `response_format` | Paginated list of your orders. |
 | `get_order` | `order_id` | Full detail of one order incl. proxy access. |
 | `get_my_traffic_summary` | `response_format` | Aggregate traffic across all active proxies. |
 | `get_order_traffic` | `order_id` | Traffic for a single order. |
@@ -386,7 +386,7 @@ No dry-run because nothing is charged. A signed-in client still needs
 | --- | --- | --- |
 | `list_my_wallets` | `response_format` | All currencies you hold. |
 | `get_wallet_balance` | `currency` (`USD` / `STAR`) | Single-currency balance. |
-| `list_wallet_transactions` | `currency`, `limit=100` (max 1000), `offset=0`, `response_format` | Transaction history. |
+| `list_wallet_transactions` | `currency`, `limit=100` (max 1000), `cursor?`, `offset=0` (deprecated), `response_format` | Transaction history. |
 | `get_transaction` | `transaction_id` | Single transaction detail. |
 
 ## End-to-end example: place an order
@@ -467,9 +467,9 @@ in a pagination envelope so the LLM knows when more pages exist:
   "pagination": {
     "total": 120,        // total rows on the server (when known)
     "limit": 50,         // page size used
-    "offset": 0,         // where this page started
     "returned": 50,      // rows actually returned
-    "has_more": true     // call again with offset += returned
+    "has_more": true,    // true exactly when next_cursor is not null
+    "next_cursor": "eyJr..."   // pass back as cursor; null on the last page
   },
   "rows_csv": "id,status,...\norder-1,paid,...\n..."   // csv mode
   // or
@@ -477,9 +477,10 @@ in a pagination envelope so the LLM knows when more pages exist:
 }
 ```
 
-If `has_more` is `true`, request the next page with
-`offset = previous offset + returned`. Loop until `has_more` is
-`false`.
+If `has_more` is `true`, call the tool again with
+`cursor = pagination.next_cursor` and the same other arguments. Loop
+until `has_more` is `false`. `offset` is still accepted but deprecated;
+see [Pagination](/overview/pagination).
 
 ## Errors
 

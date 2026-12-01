@@ -19,7 +19,12 @@ you made.
   1–100.
 </ParamField>
 
-<ParamField query="offset" type="integer" default="0">
+<ParamField query="cursor" type="string">
+  The `next_cursor` of the previous page. See [Pagination](/overview/pagination).
+</ParamField>
+
+<ParamField query="offset" type="integer" default="0" deprecated>
+  Deprecated: use `cursor`. A non-zero `offset` together with `cursor` is a `422`.
 </ParamField>
 
 ## Response
@@ -33,12 +38,16 @@ you made.
   Rows available, not rows on this page.
 </ResponseField>
 
+<ResponseField name="next_cursor" type="string | null">
+  Pass it as `cursor` to get the next page. `null` on the last page. See [Pagination](/overview/pagination).
+</ResponseField>
+
 ## Example
 
 <CodeGroup>
 
 ```bash cURL
-curl "https://api.proxyjam.com/public/v1/ip-check?limit=20&offset=0" \
+curl "https://api.proxyjam.com/public/v1/ip-check?limit=20" \
   -H "X-API-Key: pj_AbCdEf..."
 ```
 

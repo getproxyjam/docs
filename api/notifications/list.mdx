@@ -6,7 +6,7 @@ api: "GET /notifications"
 
 Returns a paginated list of the current user's in-app notifications, newest first.
 
-Page through the list with `limit` and `offset` until `has_more` is `false`.
+Page through the list with `limit` and `cursor`: pass `next_cursor` back as `cursor` until `has_more` is `false`. See [Pagination](/overview/pagination).
 
 ## Query parameters
 
@@ -14,8 +14,12 @@ Page through the list with `limit` and `offset` until `has_more` is `false`.
   Number of notifications to return. Min `1`, max `100`.
 </ParamField>
 
-<ParamField query="offset" type="integer" default="0">
-  Number of notifications to skip.
+<ParamField query="cursor" type="string">
+  The `next_cursor` of the previous page, sent with the same filters. See [Pagination](/overview/pagination).
+</ParamField>
+
+<ParamField query="offset" type="integer" default="0" deprecated>
+  Number of notifications to skip. Deprecated: use `cursor`. A non-zero `offset` together with `cursor` is a `422`.
 </ParamField>
 
 <ParamField query="unread_only" type="boolean" default="false">
@@ -68,7 +72,11 @@ Page through the list with `limit` and `offset` until `has_more` is `false`.
 </ResponseField>
 
 <ResponseField name="has_more" type="boolean">
-  Whether another page follows this one.
+  Whether another page follows this one. Equal to `next_cursor != null`.
+</ResponseField>
+
+<ResponseField name="next_cursor" type="string | null">
+  Pass it as `cursor` to get the next page. `null` on the last page.
 </ResponseField>
 
 ## Example
@@ -76,7 +84,7 @@ Page through the list with `limit` and `offset` until `has_more` is `false`.
 <CodeGroup>
 
 ```bash Request
-curl "https://api.proxyjam.com/public/v1/notifications?limit=20&offset=0" \
+curl "https://api.proxyjam.com/public/v1/notifications?limit=20" \
   -H "Authorization: Bearer <access_token>"
 ```
 
@@ -106,7 +114,8 @@ curl "https://api.proxyjam.com/public/v1/notifications?limit=20&offset=0" \
   ],
   "total": 1,
   "unread_count": 1,
-  "has_more": false
+  "has_more": false,
+  "next_cursor": null
 }
 ```
 

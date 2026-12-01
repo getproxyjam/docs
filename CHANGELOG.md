@@ -7,6 +7,11 @@ Notable changes to the ProxyJam API documentation. The format is based on
 
 ### Added
 
+- Cursor pagination on the list endpoints (orders, order extensions, wallet and user transactions,
+  IP check history, notifications, webhook endpoints and deliveries, referral rewards): `cursor`
+  in, `next_cursor` out, stable while new items arrive. `offset` is deprecated. The MCP tools
+  `list_my_orders` and `list_wallet_transactions` take `cursor`, and the Python SDK from 0.6.0. A new
+  page, Pagination (`/overview/pagination`).
 - Per-route rate limits on the routes that reach the payment provider or the upstream pool, and on
   webhook create/update and password change, listed in one table under Rate limits
   (`/overview/errors#rate-limits`) and on each endpoint page. An IP-counted limit counts an IPv6

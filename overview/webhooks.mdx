@@ -426,12 +426,17 @@ An id that does not exist, or belongs to another account, answers
 ### List endpoints
 
 ```bash
-curl "https://api.proxyjam.com/public/v1/webhooks?limit=50&offset=0" \
+curl "https://api.proxyjam.com/public/v1/webhooks?limit=50" \
   -H "X-API-Key: pj_AbCdEf..."
 ```
 
-`limit` is 1–100 (default `50`), `offset` defaults to `0`. The response is
-`{"items": [ …endpoint objects… ]}`.
+`limit` is 1–100 (default `50`). The response is
+`{"items": [ …endpoint objects… ], "next_cursor": …}`: pass `next_cursor` back as `cursor` for
+the next page; it is `null` on the last page. `offset` still works but is deprecated. See
+[Pagination](/overview/pagination).
+
+The delivery history, `GET /webhooks/{endpoint_id}/deliveries` (`limit` default `25`, max `200`),
+pages the same way.
 
 ### Create an endpoint
 
