@@ -46,7 +46,7 @@ comes back in the same shape. There is no second format to special-case.
 
 | `error.code` | HTTP | Meaning |
 | --- | --- | --- |
-| `VALIDATION_ERROR` | `422` | The request body or a parameter failed validation. |
+| `VALIDATION_ERROR` | `422` | The request body or a parameter failed validation, including an invalid `cursor` or a `cursor` sent with a non-zero `offset` (see [Pagination](/overview/pagination)). |
 | `UNAUTHORIZED` | `401` | Missing, expired, or malformed credentials. |
 | `FORBIDDEN` | `403` | Authenticated, but not allowed — including a feature that is off for your account. |
 | `NOT_FOUND` | `404` | No such resource or path, or the resource belongs to someone else. |

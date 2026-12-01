@@ -74,6 +74,25 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+## Pagination
+
+From SDK 0.6.0, list calls take a `cursor` and return a `next_cursor` (`None` on the last page):
+`orders.list`, `wallets.transactions`, `ip_check.list` (sync and async), and `webhooks.list`,
+which now also takes `limit`. Pass `next_cursor` back as `cursor`:
+
+```python
+cursor = None
+while True:
+    page = proxyjam.orders.list(limit=100, cursor=cursor)
+    for order in page.orders:
+        ...
+    cursor = page.next_cursor
+    if cursor is None:
+        break
+```
+
+`offset` is still accepted but deprecated. See [Pagination](/overview/pagination).
+
 ## Errors
 
 All API failures raise subclasses of `ProxyJamError`. Use the specific subclasses to react to known conditions.

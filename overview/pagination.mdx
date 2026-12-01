@@ -1,0 +1,88 @@
+---
+title: "Pagination"
+description: "Page through list endpoints with a cursor: stable, newest first, no repeats or gaps."
+---
+
+List endpoints return a page at a time. Page with a **cursor**: each response carries a
+`next_cursor`, and you pass it back as `cursor` to get the next page.
+
+## How it works
+
+<ParamField query="cursor" type="string">
+  Optional, up to 512 characters. The `next_cursor` of the previous page, sent with the same
+  filters. Leave it out, or send it empty, to read the first page.
+</ParamField>
+
+<ResponseField name="next_cursor" type="string | null">
+  The token for the next page. `null` on the last page, including when the last page holds
+  exactly `limit` items.
+</ResponseField>
+
+- The cursor is opaque. Do not parse it or build one; only send back what the API gave you.
+- Pages are always newest first (`created_at`, then `id`; IP checks by `checked_at`).
+- A cursor page never repeats or skips an item when new items arrive between requests. For
+  notifications with `unread_only=true`, marking one read in between does not shift the page
+  either. `offset` does shift.
+- `total` stays where a list already had it. The lists without a `total` still have none.
+
+## Example
+
+```bash
+# First page
+curl "https://api.proxyjam.com/public/v1/orders?limit=2" \
+  -H "X-API-Key: pj_AbCdEf..."
+```
+
+```json
+{
+  "orders": [ { "id": "order-uuid-3", "...": "..." }, { "id": "order-uuid-2", "...": "..." } ],
+  "total": 3,
+  "next_cursor": "eyJrIjpbIjIwMjQtMDEtMTVUMTA6MDA6MDBaIiwib3JkZXItdXVpZC0yIl19"
+}
+```
+
+```bash
+# Second page: pass next_cursor back, with the same filters
+curl "https://api.proxyjam.com/public/v1/orders?limit=2&cursor=eyJrIjpbIjIwMjQtMDEtMTVUMTA6MDA6MDBaIiwib3JkZXItdXVpZC0yIl19" \
+  -H "X-API-Key: pj_AbCdEf..."
+```
+
+```json
+{
+  "orders": [ { "id": "order-uuid-1", "...": "..." } ],
+  "total": 3,
+  "next_cursor": null
+}
+```
+
+Stop when `next_cursor` is `null`.
+
+## `offset` is deprecated
+
+`offset` still works, but prefer `cursor`. Sending a `cursor` together with a non-zero `offset`
+is refused.
+
+| Request | Answer |
+| --- | --- |
+| `cursor` with `offset` other than `0` | `422` `VALIDATION_ERROR` |
+| A malformed cursor, or one made for another sort order | `422` `VALIDATION_ERROR`, message `Invalid cursor` |
+| An empty `cursor=` | The first page |
+
+See [Errors](/overview/errors) for the error envelope.
+
+## Endpoints
+
+| List | Route | `limit` default / max | Response |
+| --- | --- | --- | --- |
+| [Orders](/api/orders/list-orders) | `GET /orders` | 50 / 100 | `orders`, `total`, `next_cursor` |
+| Order extensions | `GET /orders/{order_id}/extensions` | 50 / 100 | `extensions`, `total`, `next_cursor` |
+| Wallet transactions | `GET /wallets/{currency}/transactions` | 100 / 1000 | `transactions`, `total`, `next_cursor` |
+| [User transactions](/api/wallet/transactions) | `GET /wallet/transactions` | 100 / 1000 | `transactions`, `total`, `next_cursor` |
+| [IP check history](/api/ip-check/list-checks) | `GET /ip-check` | 50 / 100 | `checks`, `total`, `next_cursor` |
+| [Notifications](/api/notifications/list) | `GET /notifications` | 50 / 100 | `notifications`, `total`, `unread_count`, `has_more`, `next_cursor` |
+| [Webhook endpoints](/overview/webhooks#list-endpoints) | `GET /webhooks` | 50 / 100 | `items`, `next_cursor` |
+| Webhook deliveries | `GET /webhooks/{endpoint_id}/deliveries` | 25 / 200 | `items`, `next_cursor` |
+| Referral rewards | `GET /referrals/rewards` | 50 / 1000 | `items`, `next_cursor` |
+
+The [MCP server](/mcp-server#paginated-tools) and the [Python SDK](/overview/python-sdk#pagination)
+page the same way.
