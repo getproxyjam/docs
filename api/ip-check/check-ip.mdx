@@ -9,9 +9,9 @@ reading. The verdict follows a fixed rule — it is never an average of the
 scores, because the sources use incompatible scales.
 
 Billable. Send an `Idempotency-Key` so a retry replays the original answer
-instead of paying twice. Every proxy order you have been delivered grants one
-free check, and a repeat of a recent check on the same address is free for
-everyone. Use [Get check quota](/api/ip-check/get-quota) to see what is left
+instead of paying twice. Free checks are your delivered, active proxy orders (refunded ones excluded)
+minus the free checks you have already used, and a repeat of a recent check on
+the same address is free for everyone. Each further check costs $0.10. Use [Get check quota](/api/ip-check/get-quota) to see what is left
 before you call.
 
 <Note>
