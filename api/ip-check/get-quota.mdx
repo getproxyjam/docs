@@ -4,20 +4,21 @@ description: "How many free IP checks are left, and what a paid one costs."
 api: "GET /ip-check/quota"
 ---
 
-Every proxy order you have been delivered grants one free
-[IP check](/api/ip-check/check-ip). This endpoint reports how many of those
-you have earned, how many you have spent, and the price once they run out —
-so you can show the cost before the check is submitted.
+Your free [IP checks](/api/ip-check/check-ip) equal your delivered, active
+proxy orders (refunded ones excluded) minus the free checks you have already
+used. This endpoint reports both numbers and the price once the free checks run
+out — so you can show the cost before the check is submitted.
 
 ## Response
 
 <ResponseField name="entitled" type="integer">
-  Free checks earned in total, one per delivered proxy order.
+  Your delivered, active proxy orders — the free checks you have earned in
+  total. A refunded order stops counting.
 </ResponseField>
 
 <ResponseField name="used" type="integer">
-  Free checks already spent. This can exceed `entitled` if an order later left
-  the delivered state; the count of what was spent does not change retroactively.
+  Free checks already spent. This can exceed `entitled` if an order was later
+  refunded: a check used on it stays counted.
 </ResponseField>
 
 <ResponseField name="free_available" type="integer">
