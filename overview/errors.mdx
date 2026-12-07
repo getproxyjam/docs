@@ -69,6 +69,11 @@ When a `403` comes from a feature being switched off rather than from
 permissions, `details.feature` names the flag — the same name
 `GET /flags` reports, so you can check availability before calling.
 
+When a `403` asks for a fresh sign-in, `details.code` is `reauth_required`. Calls
+that add a way to sign in to the account, such as linking a Google or Apple
+account, need a sign-in within the last 15 minutes. Renew it with the password
+through [`POST /users/me/reauth`](/api/auth/reauth) and repeat the call.
+
 ## Validation errors
 
 `VALIDATION_ERROR` is the one code where `details` is an **array** rather than an
@@ -111,7 +116,7 @@ counted per caller and per route, on top of the global limit:
 | --- | --- | --- | --- |
 | `POST /ip-check` | 5 | 2 | Each call waits on three live third-party lookups. |
 | `POST /webhooks`, `PATCH /webhooks/{endpoint_id}` | 5 | 2 | The URL's host is resolved before the answer. |
-| `POST /users/change-password` | 5 | 2 | Password hashing is deliberately slow. |
+| `POST /users/change-password`, `POST /users/me/reauth` | 5 | 2 | Password hashing is deliberately slow. |
 | `POST /payments/payment-intents` | 10 | 5 | Each call opens an invoice with the payment provider. |
 | `POST /orders` | 20 | 10 | Each call can open an invoice with the payment provider. |
 | `GET /orders/{order_id}` | 120 | 60 | A mobile rotating order is read live from the upstream pool. |

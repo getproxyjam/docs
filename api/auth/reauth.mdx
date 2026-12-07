@@ -1,0 +1,68 @@
+---
+title: "Confirm your password"
+description: "Renew the sign-in of the current session with the account password, before an action that needs a recent sign-in."
+api: "POST /users/me/reauth"
+---
+
+Signs the current session in again with the account password, without signing out, and returns a
+new pair of JWT tokens whose sign-in time is now.
+
+A session on its own does not prove that the person holding it owns the account. So every call that
+adds a way to sign in to the account answers `403` unless the session signed in within the last
+**15 minutes**. That covers setting a first password, linking a Google, Apple, GitHub or Telegram
+account, giving a Telegram-only account an email address, and turning on two-factor sign-in. The
+error looks like this:
+
+```json
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Sign in again to continue",
+    "details": { "code": "reauth_required" },
+    "request_id": "01J8XZK4Q9F3T7B2M6N0PVWCEA"
+  }
+}
+```
+
+When `details.code` is `reauth_required`, ask the person for their password, send it here, switch to
+the new tokens, and repeat the call.
+
+Refreshing the tokens with [`POST /users/refresh`](/api/auth/refresh) does not count as a new
+sign-in: the refreshed tokens keep the original sign-in time. API keys never count as a recent
+sign-in, so these calls need a Bearer access token.
+
+Requires `Authorization: Bearer <access_token>`.
+
+## Request body
+
+<ParamField body="password" type="string" required>
+  The account's current password.
+</ParamField>
+
+## Response
+
+Same shape as [Sign in](/api/auth/sign-in#response): a new `access_token` and `refresh_token`. Use
+them in place of the old ones. The old tokens keep working until they expire, but they still carry
+the old sign-in time.
+
+If the account has two-factor sign-in turned on, the response has no tokens. It carries
+`two_factor_required: true`, a `challenge`, and `expires_in` (how many seconds the challenge stays
+valid). The sign-in finishes, as an ordinary one does, when the challenge is sent with a code from
+the authenticator app.
+
+## Errors
+
+| HTTP | `error.code` | When |
+| --- | --- | --- |
+| `422` | `VALIDATION_ERROR` | The password is wrong, or the account has no password. An account that signs in only through Google, Apple, GitHub or Telegram gets a recent sign-in by signing in through that account again. |
+| `401` | `UNAUTHORIZED` | The access token is missing or expired. A wrong password is never a `401`: the session stays valid. |
+| `429` | `RATE_LIMIT_EXCEEDED` | More than 5 requests a minute per caller, with a burst of 2. `Retry-After` gives the seconds to wait; see [Rate limits](/overview/errors#rate-limits). |
+
+## Example
+
+```bash
+curl -X POST https://api.proxyjam.com/public/v1/users/me/reauth \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{ "password": "<your-password>" }'
+```
