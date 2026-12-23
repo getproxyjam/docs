@@ -55,6 +55,7 @@ comes back in the same shape. There is no second format to special-case.
 | `INSUFFICIENT_FUNDS` | `409` | Not enough balance. `details.required` is the amount needed. |
 | `MOBILE_PORTS_EXHAUSTED` | `409` | Mobile rotating proxies are out of stock for now. Refused before the order is created, so nothing is charged; try again later. |
 | `PROXY_EXPIRED` | `422` | An [extend](/api/orders/proxy-extend) of a proxy whose `expires_at` has been reached. Refused before anything is charged; order a new proxy instead. |
+| `OPERATION_HELD` | `422` | A paid change to a proxy (an extension, a bandwidth top-up) was charged, but the upstream provider's answer was lost, so it is not known whether it applied. The payment is held until support settles it: the change is confirmed, or the payment is returned to your balance. A retry with the same `Idempotency-Key` gets this answer again and is never charged twice. |
 | `RATE_LIMIT_EXCEEDED` | `429` | Too many requests. See below. |
 | `SERVICE_UNAVAILABLE` | `503` | A dependency we call could not be reached. |
 | `EXTERNAL_SERVICE_ERROR` | `503` | An upstream service answered, but with a failure. |
@@ -69,6 +70,11 @@ comes back in the same shape. There is no second format to special-case.
 When a `403` comes from a feature being switched off rather than from
 permissions, `details.feature` names the flag — the same name
 `GET /flags` reports, so you can check availability before calling.
+
+When a `403` asks for a fresh sign-in, `details.code` is `reauth_required`. Calls
+that add a way to sign in to the account, such as linking a Google or Apple
+account, need a sign-in within the last 15 minutes. Renew it with the password
+through [`POST /users/me/reauth`](/api/auth/reauth) and repeat the call.
 
 ## Validation errors
 
@@ -112,7 +118,7 @@ counted per caller and per route, on top of the global limit:
 | --- | --- | --- | --- |
 | `POST /ip-check` | 5 | 2 | Each call waits on three live third-party lookups. |
 | `POST /webhooks`, `PATCH /webhooks/{endpoint_id}` | 5 | 2 | The URL's host is resolved before the answer. |
-| `POST /users/change-password` | 5 | 2 | Password hashing is deliberately slow. |
+| `POST /users/change-password`, `POST /users/me/reauth` | 5 | 2 | Password hashing is deliberately slow. |
 | `POST /payments/payment-intents` | 10 | 5 | Each call opens an invoice with the payment provider. |
 | `POST /orders` | 20 | 10 | Each call can open an invoice with the payment provider. |
 | `GET /orders/{order_id}` | 120 | 60 | A mobile rotating order is read live from the upstream pool. |
