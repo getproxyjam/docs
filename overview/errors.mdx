@@ -54,6 +54,7 @@ comes back in the same shape. There is no second format to special-case.
 | `CONFLICT` | `409` | A business rule refused the request: a duplicate, or an `Idempotency-Key` reused for a different payload. |
 | `INSUFFICIENT_FUNDS` | `409` | Not enough balance. `details.required` is the amount needed. |
 | `MOBILE_PORTS_EXHAUSTED` | `409` | Mobile rotating proxies are out of stock for now. Refused before the order is created, so nothing is charged; try again later. |
+| `PROXY_EXPIRED` | `422` | An [extend](/api/orders/proxy-extend) of a proxy whose `expires_at` has been reached. Refused before anything is charged; order a new proxy instead. |
 | `OPERATION_HELD` | `422` | A paid change to a proxy (an extension, a bandwidth top-up) was charged, but the upstream provider's answer was lost, so it is not known whether it applied. The payment is held until support settles it: the change is confirmed, or the payment is returned to your balance. A retry with the same `Idempotency-Key` gets this answer again and is never charged twice. |
 | `RATE_LIMIT_EXCEEDED` | `429` | Too many requests. See below. |
 | `SERVICE_UNAVAILABLE` | `503` | A dependency we call could not be reached. |
