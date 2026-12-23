@@ -73,6 +73,12 @@ ProxyJam supports Sign in with Apple for sign-in and account linking. See the [A
 
 Requires `Authorization: Bearer <access_token>`.
 
+<Note>
+  Needs a sign-in within the last 15 minutes. An older session gets `403` with
+  `details.code` set to `reauth_required`: renew it with
+  [`POST /users/me/reauth`](/api/auth/reauth), then repeat the call.
+</Note>
+
 **Request body:**
 
 <ParamField body="code" type="string" required>
