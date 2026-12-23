@@ -58,7 +58,7 @@ check's pricing and free allowance are in [IP reputation](/overview/ip-reputatio
 
 ## Async
 
-The async client mirrors the sync one and runs on `asyncio`.
+The async client mirrors the sync one and runs on `asyncio`. It manages your account and does not route your traffic: to send your own requests through a proxy from async code, see [aiohttp proxy setup for HTTP and SOCKS5](https://guides.proxyjam.com/proxy-setup/scripting-workflow-automation/aiohttp-proxy-configuration/).
 
 ```python
 import asyncio
