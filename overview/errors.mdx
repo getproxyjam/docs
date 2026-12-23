@@ -77,8 +77,8 @@ through [`POST /users/me/reauth`](/api/auth/reauth) and repeat the call.
 
 ## Validation errors
 
-`VALIDATION_ERROR` is the one code where `details` is an **array** rather than an
-object — one entry per field that failed:
+When a request fails field validation, `VALIDATION_ERROR` carries `details` as an
+**array** rather than an object — one entry per field that failed:
 
 ```json
 {
@@ -99,6 +99,8 @@ object — one entry per field that failed:
 
 `field` is the dotted path to the offending value, starting with the part of the
 request it came from (`body`, `query`, `path`, `header`).
+
+A request refused for another reason carries an object instead. It is empty unless a `code` names the reason.
 
 ## Rate limits
 
