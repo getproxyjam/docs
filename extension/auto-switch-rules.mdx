@@ -5,7 +5,7 @@ description: "Route individual sites through specific proxies, or straight out, 
 
 In Auto mode, every request is matched against your rules in order. The first rule that matches decides where the request goes: through one of your profiles, or direct. If nothing matches, the fallback applies.
 
-Rules live on the Rules page in the extension's options.
+Rules live on the **Rules** tab in the extension's options. Add one with **Add rule**. Edits to rules and to the fallback take effect only when you press **Save changes**.
 
 ## Condition types
 
@@ -29,23 +29,23 @@ Reorder rules with the arrows on each row. Any rule can be disabled without dele
 
 ## The fallback
 
-The fallback is what happens when no rule matches. It can be Direct or any profile. Set it at the bottom of the Rules page.
+The fallback is what happens when no rule matches. It can be Direct or any profile. Set it at the bottom of the **Rules** tab.
 
 ## Path matching on HTTPS in Chrome
 
 <Warning>
-  On Chrome and Edge, the four URL-based types — URL wildcard, exact URL, URL prefix, URL suffix — and any regex that depends on the path only see the hostname when the request is HTTPS.
+  On Chrome and Edge, the five URL-based types — URL wildcard, exact URL, URL prefix, URL suffix, URL contains — and any regex that depends on the path only see the hostname when the request is HTTPS.
 
   Chrome strips the path before handing the URL to the PAC script, so `https://example.com/admin` and `https://example.com/anything-else` are indistinguishable. Host-based conditions are unaffected and remain reliable.
 
-  The extension flags affected rules in the interface rather than letting them silently under-match. Firefox resolves each request directly and sees the full URL.
+  The **Rules** tab shows a warning whenever one of your rules uses these types. Firefox resolves each request directly and sees the full URL.
 </Warning>
 
 ## Bypass list
 
-The bypass list sits in front of the rules: anything it matches goes direct, regardless of mode. It accepts hostnames, globs, and CIDR ranges.
+The bypass list sits in front of the rules: anything it matches goes direct, regardless of mode. You edit it under [Settings → Bypass list](/extension/settings#bypass-list). It accepts hostnames, globs, IPv4 CIDR ranges, and single IPv6 addresses.
 
-These are bypassed by default:
+These are always bypassed, and cannot be turned off:
 
 ```text
 localhost
@@ -63,4 +63,4 @@ Plain hostnames with no dot — the kind you get from an internal DNS suffix —
 
 ## Regex safety
 
-Regex patterns are validated before they are accepted. A pattern that could backtrack catastrophically is rejected with an explanation instead of being compiled into the PAC script, where it would stall every request in the browser.
+Regex patterns are validated before they are accepted. A pattern that could backtrack catastrophically, or is longer than 1,000 characters, is marked invalid, and **Save changes** stays disabled until you fix it. It never reaches the PAC script, where it would stall every request in the browser.

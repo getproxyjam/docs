@@ -3,7 +3,7 @@ title: "Authentication"
 description: "How to authenticate requests to the ProxyJam API using an API key."
 ---
 
-All requests to the ProxyJam API are authenticated with an API key. Pass the key in the `X-API-Key` header:
+Requests to the ProxyJam API are authenticated with an API key. A few read-only endpoints, such as `GET /catalog`, work without credentials. Pass the key in the `X-API-Key` header:
 
 ```
 X-API-Key: pj_AbCdEf...
@@ -41,20 +41,26 @@ API keys work on all product endpoints:
 | Module | Endpoints |
 | --- | --- |
 | Catalog | `GET /catalog` |
-| Orders | `POST /orders`, `GET /orders`, `GET /orders/{id}` |
+| Orders | `POST /orders`, `GET /orders`, `GET /orders/{id}`, traffic usage |
 | Proxy management | auto-renew, extend, bandwidth, allowlist, sync, protocol |
-| Wallet | `GET /wallet/balance`, transactions |
+| Wallet | `GET /wallets`, `GET /wallet/balance`, transactions |
+| IP reputation | `POST /ip-check`, sources, echo, quota, history |
+| Webhooks | `/webhooks/*`, with a key that has no scope restriction |
 
 The following endpoints **do not accept API keys** and require direct user authentication:
 
 - `/users/*` — account and authentication management, except `GET /users/me`, which an
   API key can read (scope `account:read`)
 - `/auth/*` — Google, Apple and GitHub sign-in
-- `/payments/*` — payment intents and providers
-- `/notifications/*` — notification preferences
+- `/payments/*` — payment intents (`GET /payments/providers` needs no credentials)
+- `/notifications/*` — notifications and notification preferences
+- `/api-keys` — API key management
 
 ## Managing keys
 
+These endpoints take the access token of a [signed-in session](/api/auth/sign-in), not an API key:
+
+- `POST /api-keys` — [create a key](/api/auth/generate-key)
 - `GET /api-keys` — list your keys (prefix and metadata only, not the raw value)
 - `DELETE /api-keys/{key_id}` — revoke a key (cannot be undone)
 

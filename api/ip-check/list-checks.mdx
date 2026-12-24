@@ -4,7 +4,8 @@ description: "Your past IP reputation checks, newest first."
 api: "GET /ip-check"
 ---
 
-Returns a page of the checks you have run.
+Returns a page of the checks you have run. Answers `403` while the
+`ip_reputation.check.enabled` feature is off for your account.
 
 <Note>
 Only checks that produced a stored result appear here. A reused recent answer

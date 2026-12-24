@@ -13,21 +13,27 @@ Creates a new user account and returns JWT tokens. The user is active immediatel
 </ParamField>
 
 <ParamField body="password" type="string" required>
-  Account password.
+  Account password: 8 to 128 characters. A common or simple password (one repeated character, a run such as `12345`, a word such as `password` or `qwerty` at the start) is refused with `422`. A mix of letters, numbers and special characters is best.
 </ParamField>
 
 <ParamField body="confirm_password" type="string">
   Optional. If provided, must match `password`.
 </ParamField>
 
+<ParamField body="referral_code" type="string">
+  Optional. Referral code of the person who invited the user. An unknown code is ignored.
+</ParamField>
+
 ## Response
 
+Answers `201`.
+
 <ResponseField name="access_token" type="string">
-  JWT access token. Valid for 24 hours.
+  JWT access token. Valid for 15 minutes; `expires_in` has the exact lifetime.
 </ResponseField>
 
 <ResponseField name="refresh_token" type="string">
-  JWT refresh token. Use to get a new access token when it expires.
+  JWT refresh token. Valid for 7 days. Use it to [get a new access token](/api/auth/refresh) when the current one expires.
 </ResponseField>
 
 <ResponseField name="token_type" type="string">
@@ -44,9 +50,18 @@ Creates a new user account and returns JWT tokens. The user is active immediatel
     <ResponseField name="email" type="string">User's email address.</ResponseField>
     <ResponseField name="is_active" type="boolean">Always `true` on registration.</ResponseField>
     <ResponseField name="is_verified" type="boolean">Always `false` until email is verified.</ResponseField>
+    <ResponseField name="locale" type="string">Preferred locale, taken from the `Accept-Language` header.</ResponseField>
     <ResponseField name="created_at" type="string">ISO 8601 timestamp.</ResponseField>
   </Expandable>
 </ResponseField>
+
+<ResponseField name="client_ip" type="string | null">
+  The IP address this request came from.
+</ResponseField>
+
+## Rate limit
+
+5 requests a minute per caller, with a burst of 3, and at most 5 sign-ups an hour from one IP address. Past that the call answers `429` with `Retry-After` in seconds; see [Rate limits](/overview/errors#rate-limits).
 
 ## Example
 
@@ -66,14 +81,16 @@ curl -X POST https://api.proxyjam.com/public/v1/users/sign-up \
   "access_token": "<YOUR_ACCESS_TOKEN>",
   "refresh_token": "<YOUR_REFRESH_TOKEN>",
   "token_type": "bearer",
-  "expires_in": 86400,
+  "expires_in": 900,
   "user": {
     "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
     "email": "you@example.com",
     "is_active": true,
     "is_verified": false,
+    "locale": "en",
     "created_at": "2024-01-15T10:00:00Z"
-  }
+  },
+  "client_ip": "203.0.113.7"
 }
 ```
 

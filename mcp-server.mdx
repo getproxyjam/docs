@@ -7,6 +7,7 @@ The MCP server is a Model Context Protocol façade over the public API.
 The catalog, order and wallet actions are exposed as 16 MCP **tools**, so
 LLM agents can list catalog offers, place orders, manage proxies and
 inspect wallet balances directly, without you hand-writing HTTP calls.
+Seven [prompts](#prompts) cover the everyday jobs as ready-made commands.
 
 The server is a thin proxy in front of `/public/v1`: same idempotency, same
 rate limits, and the same scopes enforced again by the API.
@@ -67,6 +68,17 @@ Then type `/mcp` in Claude Code, pick `proxyjam` and choose
 Code gets the result on a local address, so the screen warns that access
 goes to an app on your computer. Approve only if you just started the
 sign-in yourself. Add `--scope user` to use it in every project.
+
+The ProxyJam plugin connects the same server and adds slash commands such as
+`/proxyjam:offers` and `/proxyjam:buy` (see [Prompts](#prompts)). Install it
+instead of running the command above:
+
+```text
+/plugin marketplace add getproxyjam/claude-plugin
+/plugin install proxyjam@proxyjam
+```
+
+Then sign in through `/mcp` the same way.
 
 ### ChatGPT
 
@@ -145,8 +157,12 @@ the full flow.
 ```bash
 curl -X POST https://api.proxyjam.com/public/v1/api-keys \
   -H "Authorization: Bearer <JWT>" \
-  -d '{"name": "my-mcp-client"}'
+  -H "Content-Type: application/json" \
+  -d '{"name": "my-mcp-client", "expires_days": 90}'
 ```
+
+`expires_days` is required: 1 to 365, or `null` for a key that does not
+expire.
 
 Send it as `X-API-Key: pj_…` (or `Authorization: Bearer pj_…`) on every
 request.
@@ -234,29 +250,37 @@ it securely.
 With an API key.
 
 ```python
-from agents import Agent
+import asyncio
+
+from agents import Agent, Runner
 from agents.mcp import MCPServerStreamableHttp
 
-server = MCPServerStreamableHttp(
-    name="proxyjam",
-    params={
-        "url": "https://proxyjam.com/mcp",
-        "headers": {"X-API-Key": "pj_..."},
-    },
-)
 
-agent = Agent(
-    name="ProxyJamAssistant",
-    instructions="Help the user manage their ProxyJam proxies. "
-                 "Never confirm a purchase without the user's yes.",
-    mcp_servers=[server],
-)
+async def main() -> None:
+    async with MCPServerStreamableHttp(
+        name="proxyjam",
+        params={
+            "url": "https://proxyjam.com/mcp",
+            "headers": {"X-API-Key": "pj_..."},
+        },
+    ) as server:
+        agent = Agent(
+            name="ProxyJamAssistant",
+            instructions="Help the user manage their ProxyJam proxies. "
+                         "Never confirm a purchase without the user's yes.",
+            mcp_servers=[server],
+        )
+        result = await Runner.run(agent, "List ISP proxy offers in the US.")
+        print(result.final_output)
+
+
+asyncio.run(main())
 ```
 
 ### Generic FastMCP client (Python)
 
-`auth="oauth"` opens your browser to sign in; pass
-`headers={"X-API-Key": "pj_..."}` instead to use a key.
+`auth="oauth"` opens your browser to sign in; pass `auth="pj_..."` instead
+to use a key, which FastMCP sends as `Authorization: Bearer pj_...`.
 
 ```python
 from fastmcp import Client
@@ -281,8 +305,10 @@ summary: [auth.md](https://proxyjam.com/auth.md)).
   **Money-spending tools default to dry-run.** `create_proxy_order`,
   `extend_proxy_period`, and `buy_proxy_bandwidth` require
   `confirm=true` to actually charge the wallet. Without it they
-  return a preview with the offer, current balance, and what would
-  happen. Always supply an `idempotency_key` (any unique string,
+  return a preview and charge nothing: the offer with its tariffs and
+  your balances for a new order, the order as it is now for an extension
+  or extra traffic. A preview is not a final quote; see **Previews**
+  under [Orders](#orders). Always supply an `idempotency_key` (any unique string,
   typically a UUIDv4) so retries replay the stored answer instead of
   double-charging.
 </Info>
@@ -300,15 +326,21 @@ Every tool is listed whatever you granted; a call outside your scopes
 returns an error that names the missing one. An API key from the dashboard
 reaches every tool.
 
+Tools carry MCP annotations, so a client can tell them apart: the nine reads
+are `readOnlyHint: true`, and the three that spend money are
+`destructiveHint: true`. The four free settings tools are neither.
+
 ### Catalog
 
 #### `list_offers`
 
-List available proxy offers, optionally filtered.
+List the proxy offers on sale, optionally filtered. Offers that are out of
+stock are left out, so an empty result means nothing that matches can be
+ordered right now.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `kind` | `residential` / `datacenter` / `mobile` | `null` | See `ref://offer-kinds`. `static` and `rotating` are `mode` values, not kinds. |
+| `kind` | `residential` / `datacenter` / `mobile` | `null` | `residential` is a static residential (ISP) proxy. See `ref://offer-kinds`. `static` and `rotating` are `mode` values, not kinds. |
 | `country` | `XX` (ISO-3166-1 alpha-2) | `null` | E.g. `US`, `GB`. |
 | `region` | string | `null` | Exact match against a `locations` entry's region (max 100 chars). Combine with `city` to require the same location. Offers with an empty `locations` are excluded. |
 | `city` | string | `null` | Exact match against a `locations` entry's city (max 100 chars). Combine with `region` to disambiguate — the same city name can appear under more than one region. Offers with an empty `locations` are excluded. |
@@ -317,8 +349,9 @@ List available proxy offers, optionally filtered.
 Returns a flat table — one row per offer, with `kind`, `id`, `name`,
 `country_code`, `mode`, `ip_version`, `is_available`, `currency`,
 `locations` (JSON-encoded list of `{region, city}`, empty when none is
-known), and `options` (JSON-encoded list of tariff variants; each variant
-carries a `price` in the row's `currency`). Use `id` as `offer_id` in
+known and for every datacenter offer), and `options` (JSON-encoded list of
+tariff variants; each variant carries a `price` in the row's `currency`,
+which is always `USD` here). Use `id` as `offer_id` in
 `create_proxy_order`.
 
 <Note>
@@ -336,9 +369,9 @@ carries a `price` in the row's `currency`). Use `id` as `offer_id` in
 | Tool | Arguments | Purpose |
 | --- | --- | --- |
 | `list_my_orders` | `status?`, `limit=50` (max 100), `cursor?`, `offset=0` (deprecated), `response_format` | Paginated list of your orders. |
-| `get_order` | `order_id` | Full detail of one order incl. proxy access. |
-| `get_my_traffic_summary` | `response_format` | Aggregate traffic across all active proxies. |
-| `get_order_traffic` | `order_id` | Traffic for a single order. |
+| `get_order` | `order_id` | Full detail of one order incl. proxy access. A mobile rotating order also shows its current IP and the traffic left. |
+| `get_my_traffic_summary` | `response_format` | Traffic across all your static proxies over the last 7 days: total, daily average and daily points. |
+| `get_order_traffic` | `order_id` | The same for a single static order. For mobile rotating, read `traffic_remaining_mb` in `get_order`. |
 
 #### Destructive — dry-run by default
 
@@ -358,15 +391,32 @@ the API mutation path.
   `options` from `list_offers` and is the primary way to choose a price and
   period for every offer kind; mobile rotating offers require it.
   `period_days` is the legacy alternative for residential and datacenter
-  offers and must equal one of the offer's option periods exactly.
+  offers and must equal one of the offer's option periods exactly. With
+  neither, a residential or datacenter order gets the 30-day option. A mobile
+  option with `purchasable: false` keeps its place in the list but is not sold.
+- **Previews.** The `create_proxy_order` preview lists the offer with all its
+  tariffs and your wallet balances; it does not apply `tarification_index`
+  or `promo_code`. The other two return the order as it is now and no price.
+  A static proxy extends at the order's own monthly price, extra traffic
+  costs the order's price per included GB, and a mobile rotating proxy
+  extends at the price of the chosen option in `list_offers`.
 - **Extending.** Static (residential/datacenter) proxies extend by
   `months`; mobile rotating proxies extend by `tarification_index`, and
-  only those can be paid with `payment_currency="STAR"`.
+  only those can be paid with `payment_currency="STAR"`. A proxy that has
+  already expired is refused with `422` `PROXY_EXPIRED`, and nothing is
+  charged.
 - **Bandwidth.** `buy_proxy_bandwidth` applies to static proxies only; a
-  mobile rotating order rejects it.
+  mobile rotating order rejects it, and so does an order whose traffic is
+  unlimited.
 - **External payment methods** (`cryptocloud`, `stripe`, `telegram_stars`,
-  `rollypay`) return a payment URL instead of charging the wallet — see
-  [Payment methods](/overview/payment-methods).
+  `rollypay`) return a payment URL instead of charging the wallet, see
+  [Payment methods](/overview/payment-methods). A method that is not open
+  for your account is refused with `403`, even if the tool's schema lists it.
+- **Several proxies on one payment page.** An order for more than one proxy
+  paid by card or crypto is one payment for the whole purchase: `orders`
+  holds a single element with `id: null`, an `order_batch_id` and one
+  `payment_url`. The orders are created once it is paid and then appear in
+  `list_my_orders`.
 
 #### Non-destructive mutations
 
@@ -376,9 +426,16 @@ No dry-run because nothing is charged. A signed-in client still needs
 | Tool | Arguments |
 | --- | --- |
 | `set_auto_renew` | `order_id`, `enabled` |
-| `set_proxy_whitelist` | `order_id`, `whitelisted_ips` (list of IPv4/IPv6) |
+| `set_proxy_whitelist` | `order_id`, `whitelisted_ips` (list of IPv4/IPv6, max 256). Replaces the whole allowlist; an empty list clears it. |
 | `change_proxy_protocol` | `order_id`, `new_type` (`HTTP` / `SOCKS5`) |
-| `sync_proxy_state` | `order_id` — force-pull state from the upstream provider |
+| `sync_proxy_state` | `order_id`. Refreshes the proxy's state from the proxy network. |
+
+`set_auto_renew` works on every order. The other three are for static
+(residential/datacenter) proxies; a mobile rotating order rejects them.
+
+A static proxy speaks one protocol at a time. `change_proxy_protocol`
+returns the host, port and credentials to use from then on, and the port can
+differ from the old one.
 
 ### Wallet
 
@@ -425,6 +482,26 @@ order = await client.call_tool("create_proxy_order", {
 If step 3 errors out (network hiccup, etc.) you can safely retry with
 the same `idempotency_key` — the API returns the stored answer
 instead of creating a second batch of orders.
+
+## Prompts
+
+The server also offers seven MCP prompts. Claude Code lists them as
+`/mcp__proxyjam__<name>`, the [plugin](#claude-code) as `/proxyjam:<name>`,
+and other clients that support prompts show them in their own menu. Every
+argument can be left out; the assistant asks for what it needs.
+
+| Prompt | Arguments | What it does |
+| --- | --- | --- |
+| `offers` | `kind`, `country` | Lists the offers on sale. |
+| `orders` | `status` | Lists your orders. |
+| `order` | `order_id` | Shows one order: connection details, expiry and 7-day traffic. |
+| `balance` | none | Shows your wallet balances. |
+| `buy` | `offer_id`, `quantity`, `period`, `payment_method`, `promo_code` | Buys proxies, preview first. |
+| `extend` | `order_id`, `months` | Extends an order, preview first. |
+| `bandwidth` | `order_id`, `gb` | Buys extra traffic for a static proxy, preview first. |
+
+A prompt only gives the assistant instructions. The tools it leads to keep
+their own scope checks, and the paid ones still need your confirmation.
 
 ## Reference resources
 
@@ -484,12 +561,18 @@ see [Pagination](/overview/pagination).
 
 ## Errors
 
-Tools surface upstream errors verbatim as `ToolError` with the full
-HTTP response body and the `X-Correlation-ID`. Example:
+Tools surface API errors verbatim as `ToolError` with the HTTP response
+body (up to 8,000 characters) and the `X-Correlation-ID`. The body is the
+API's [error envelope](/overview/errors). Example:
 
 ```
-HTTP 400 Bad Request (correlation_id=req_…): {
-  "detail": "Insufficient wallet balance: have 5.00 USD, need 12.50"
+HTTP 409 Conflict (correlation_id=cor_…): {
+  "error": {
+    "code": "INSUFFICIENT_FUNDS",
+    "message": "Insufficient USD wallet balance. Required: 12.50, available: 5.00",
+    "details": {"required": 12.5, "available": 5.0},
+    "request_id": "req_…"
+  }
 }
 ```
 
@@ -520,8 +603,13 @@ The MCP server intentionally does **not** expose:
   dashboard.
 - `/api-keys/*` — you cannot manage keys through a key (security).
 
-If you need any of these, use the [HTTP API](/api/auth/sign-in)
-directly.
+Use the [dashboard](https://app.proxyjam.com) for these.
+
+Some calls an API key can make over HTTP have no tool either:
+[IP checks](/api/ip-check/check-ip), the
+[mobile rotating actions](/api/mobile/reset-proxy-ip) such as changing the
+IP, and [webhooks](/overview/webhooks). Use the HTTP API or the
+[Python SDK](/overview/python-sdk) for them.
 
 ## Troubleshooting
 
@@ -550,8 +638,19 @@ unclaimed key only holds `catalog:read`, so `list_my_orders` and the other
 read tools are out of reach until the person [claims
 it](/overview/oauth#agent-registration).
 
-**`HTTP 401 Invalid API key`** — the key is wrong, revoked, or
-expired. Generate a new one via the dashboard.
+**"This tool needs the `orders:read` scope. This connection was not granted
+it."** The connection was approved without **Show my orders and proxies**.
+Reconnect and tick it.
+
+**`401` with `invalid_token`** ("The access token or API key is invalid,
+expired or revoked."): sign in again, or generate a new key in the dashboard.
+
+**"This ProxyJam connection was revoked or has expired."** Reconnect ProxyJam
+to sign in again.
+
+**`503` with `temporarily_unavailable`**, or "ProxyJam sign-in is temporarily
+unavailable": your credential could not be checked. It may still be good, so
+keep it and try again in a minute.
 
 **`HTTP 429` with `slow_down`** — your address sent 30 API keys the server did
 not recognise within 10 minutes, so new keys from it are not checked until the
@@ -562,6 +661,7 @@ client's configuration, then reconnect.
 **Tools list is empty** — the MCP client cached an old session.
 Restart the client or reconnect the server.
 
-**`HTTP 422`** on `list_offers` — only the values listed in
+**A validation error** on `list_offers`: only the values listed in
 `ref://offer-kinds` are accepted for `kind`. Earlier docs mentioned
-`mobile_rotating` — that's wrong, use `mobile`.
+`mobile_rotating`, which is wrong: use `mobile`. `country` must be two
+upper-case letters.

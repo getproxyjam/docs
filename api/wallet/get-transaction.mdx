@@ -4,7 +4,7 @@ description: "Retrieve details for a specific wallet transaction."
 api: "GET /wallet/transactions/{transaction_id}"
 ---
 
-Returns a single transaction by ID. You can only retrieve transactions belonging to your account.
+Returns a single transaction by ID. You can only retrieve transactions belonging to your account: another account's transaction answers `403` `FORBIDDEN`, and an unknown id answers `404` `NOT_FOUND`.
 
 ## Path parameters
 
@@ -36,12 +36,12 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
 ```json Response
 {
   "id": "txn-uuid-1",
-  "amount": 20.0,
+  "amount": "20.00",
   "currency": "USD",
   "transaction_type": "deposit",
   "status": "completed",
-  "payment_method": "cryptocloud",
-  "description": "Wallet top-up via CryptoCloud",
+  "payment_method": "crypto",
+  "description": "Wallet deposit via payment intent 5a9e2c41-0b7d-4f3a-8e6c-1d2b3a4c5e6f",
   "created_at": "2024-01-15T09:00:00Z",
   "updated_at": "2024-01-15T09:01:30Z"
 }

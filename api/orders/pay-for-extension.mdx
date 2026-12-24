@@ -1,0 +1,76 @@
+---
+title: "Pay for an extension"
+description: "Extend a proxy by card, crypto or SBP instead of the wallet balance."
+api: "POST /orders/{order_id}/extensions"
+---
+
+Creates an extension that waits for payment and returns a `payment_url` to send the customer to. The proxy is extended once the payment is confirmed. To extend from the wallet balance, use [Extend proxy](/api/orders/proxy-extend).
+
+## Get the price first
+
+`GET /orders/{order_id}/extend/quote` with `months` (ISP and datacenter) or `tarification_index` (mobile rotating) returns `price`, `discount` and `amount`, and `methods`: the payment methods for this order, each with its `payment_fee`, `total` and `available`. A method that cannot take the payment has `available: false` and an `unavailable_reason`.
+
+```bash
+curl "https://api.proxyjam.com/public/v1/orders/997b4450-e7ae-4ad9-8a25-996e582049c9/extend/quote?months=1" \
+  -H "X-API-Key: pj_AbCdEf..."
+```
+
+## Path parameters
+
+<ParamField path="order_id" type="string" required>
+  UUID of the order.
+</ParamField>
+
+## Headers
+
+<ParamField header="Idempotency-Key" type="string" required>
+  Replay-safe key. The same key returns the same extension; a different body with the same key answers `409`. You can send it as `idempotency_key` in the body instead.
+</ParamField>
+
+## Request body
+
+<ParamField body="payment_method" type="string" required>
+  `stripe`, `cryptocloud` or `rollypay`, as listed in the quote. `wallet` and `telegram_stars` answer `422`.
+</ParamField>
+
+<ParamField body="months" type="integer">
+  Number of months, `1` to `24`. For ISP and datacenter proxies.
+</ParamField>
+
+<ParamField body="tarification_index" type="integer">
+  Index into the offer's `options`. For mobile rotating proxies.
+</ParamField>
+
+Provide exactly one of `months` and `tarification_index`.
+
+## Response
+
+`201` with the extension.
+
+<ResponseField name="id" type="string">Extension UUID.</ResponseField>
+<ResponseField name="status" type="string">
+  `waiting_payment`, then `paid`, `fulfilling`, and `extended`, `failed` or `needs_review`. `expired` means that the payment window closed and nothing was charged. Treat a value you do not know as in progress.
+</ResponseField>
+<ResponseField name="failure_reason" type="string | null">Set with `failed` and `needs_review`.</ResponseField>
+<ResponseField name="payment_url" type="string | null">Where to send the customer to pay.</ResponseField>
+<ResponseField name="price" type="string">List price of the extension in USD.</ResponseField>
+<ResponseField name="discount" type="string">Part of the price covered by the order's promo code.</ResponseField>
+<ResponseField name="amount" type="string">`price` minus `discount`. It is credited to your wallet when the payment arrives, then charged for the extension.</ResponseField>
+<ResponseField name="payment_fee" type="string">The payment method's surcharge, on top of `amount`.</ResponseField>
+<ResponseField name="total" type="string">What the payment page charges.</ResponseField>
+<ResponseField name="previous_expires_at" type="string">The proxy's end before the extension.</ResponseField>
+<ResponseField name="expires_at" type="string | null">The new end, once `status` is `extended`.</ResponseField>
+
+## Follow the extension
+
+Read `GET /orders/{order_id}/extensions/{extension_id}` until `status` is `extended`. `GET /orders/{order_id}/extensions` lists every paid extension of the order, newest first; see [Pagination](/overview/pagination).
+
+## Example
+
+```bash
+curl -X POST "https://api.proxyjam.com/public/v1/orders/997b4450-e7ae-4ad9-8a25-996e582049c9/extensions" \
+  -H "X-API-Key: pj_AbCdEf..." \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 550e8400-e29b-41d4-a716-446655440003" \
+  -d '{"months": 1, "payment_method": "cryptocloud"}'
+```

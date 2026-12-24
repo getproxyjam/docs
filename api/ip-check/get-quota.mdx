@@ -4,16 +4,19 @@ description: "How many free IP checks are left, and what a paid one costs."
 api: "GET /ip-check/quota"
 ---
 
-Your free [IP checks](/api/ip-check/check-ip) equal your delivered, active
+Your free [IP checks](/api/ip-check/check-ip) equal your delivered
 proxy orders (refunded ones excluded) minus the free checks you have already
 used. This endpoint reports both numbers and the price once the free checks run
 out — so you can show the cost before the check is submitted.
 
+Answers `403` while the `ip_reputation.check.enabled` feature is off for your
+account.
+
 ## Response
 
 <ResponseField name="entitled" type="integer">
-  Your delivered, active proxy orders — the free checks you have earned in
-  total. A refunded order stops counting.
+  Your delivered proxy orders — the free checks you have earned in
+  total. An expired proxy still counts; a refunded order stops counting.
 </ResponseField>
 
 <ResponseField name="used" type="integer">

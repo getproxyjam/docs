@@ -3,35 +3,39 @@ title: "Checker"
 description: "Verify that a proxy actually works, and see what it reveals about you."
 ---
 
-The **Checker** tab tests your profiles and reports five things about each one. Every field either shows a real answer or says it could not get one — it never fills a gap with a guess.
+The **Checker** tab tests your profiles and reports five fields for each one. Every field either shows a real answer or says it could not get one — it never fills a gap with a guess.
+
+Checks are off until you turn them on. **Turn on and check** on this tab switches on the IP and location lookups and checks the active proxy. A profile must be the active proxy to be checked in full, because the browser sends requests only through the active proxy.
 
 ## The five fields
 
 | Field | What it means |
 | --- | --- |
-| Reachability | Whether the proxy accepted a connection at all. Always available; it needs no third party. |
-| IP | Your egress IP address, as seen from outside. |
-| Latency | Round-trip time through the proxy. |
+| IP | Your egress IP address, as seen from outside. An address that is not your own means the proxy works. |
+| Latency | How long that one request took through the proxy. |
 | Geo | City, country, and ASN derived from the egress IP. |
-| WebRTC | Whether local ICE candidates leak addresses outside the proxy. |
+| WebRTC | Whether WebRTC exposes a public IP address of yours. Private addresses are not counted. |
 | DNS | Whether lookups resolve outside the proxy. See [DNS-leak test](/extension/dns-leak). |
 
-Four of these need an outbound request to a third party, so they are **off by default**. Turn on the ones you want under [Settings → Network checks](/extension/settings#network-checks), where each one names the exact host it contacts.
+All of these except DNS need an outbound request to a third party, so they are **off by default**. Turn on the ones you want under [Settings → Network checks](/extension/settings#network-checks), where each one names the exact host it contacts. IP and latency share one switch, **External IP check**.
 
 <Note>
-  A field you have not enabled shows `n/a`, not a blank or a zero. Hover it to see the reason.
+  A field that could not be checked shows `n/a`, not a blank or a zero. Hover it to see the reason. WebRTC and DNS show `off` until you turn on their tests.
 </Note>
 
-## Check versus Measure
+## Check, Activate and check, and Measure
 
-Two buttons, two very different operations.
+Which buttons a profile has depends on whether it is the active proxy.
 
-<CardGroup cols={2}>
+<CardGroup cols={3}>
   <Card title="Check" icon="circle-check">
-    Tests the proxy without touching your current routing. Safe to run on any profile at any time, including all of them at once.
+    On the active proxy. Runs every check you turned on and leaves your routing as it is.
+  </Card>
+  <Card title="Activate and check" icon="toggle-on">
+    On any other profile. Makes it the active proxy, then checks it. It stays active afterwards.
   </Card>
   <Card title="Measure" icon="gauge">
-    Switches the browser onto that proxy, times a real request, then switches back. Accurate, but it briefly routes your traffic through the proxy being tested.
+    On any other profile. Switches the browser onto that proxy, times a real request, then switches back. It reports only the IP and latency.
   </Card>
 </CardGroup>
 
@@ -41,11 +45,14 @@ Only one measure or [health check](/extension/health-checks) can run at a time �
 
 ## Running the whole list
 
-**Check all** runs every profile in sequence and fills the table as results arrive. Press it again to stop; results already collected stay on screen.
+**Check all** goes through every profile without switching to it, so only the active proxy gets IP, latency, and geo results. The others show `n/a`; use **Activate and check** or **Measure** for them. Press **Cancel** to stop; results already collected stay on screen.
 
 ## Reading a result
 
-- **Reachable, IP changed** — the proxy works and traffic is going through it.
-- **Reachable, IP unchanged** — the proxy answered, but your egress address is the same as without it. Worth investigating.
-- **Unreachable** — the proxy refused or timed out. If this profile is the active one, a [health check](/extension/health-checks) with failover would have switched you off it.
-- **Field shows an error** — that specific lookup failed; hover for the reason. The other fields are still valid.
+- **An IP address that is not your own**: the proxy works and traffic is going through it.
+- **Your own IP address**: the request got out, but not through the proxy. Worth investigating.
+- **timed out**: no answer within 10 seconds.
+- **could not connect**: the proxy is unreachable, or the network blocks it.
+- **proxy refused the login**: the username or password is wrong. See [An authenticated proxy does not connect](/extension/support#an-authenticated-proxy-does-not-connect-on-chrome-or-edge).
+- **not through the proxy**: something keeps the browser from using this proxy, or the proxy refused the connection. The notice above the list, or the one in the popup, says which.
+- **location unavailable**: only the location lookup failed. The other fields are still valid.

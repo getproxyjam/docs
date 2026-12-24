@@ -6,6 +6,8 @@ api: "GET /orders/{order_id}/traffic-usage"
 
 Returns pre-aggregated traffic usage points for a single order and summary values for the selected period.
 
+Usage is sampled about once an hour for ISP and datacenter proxies. It is not collected for mobile rotating proxies: their points are all `0`. Read `traffic_total_mb` and `traffic_remaining_mb` in [Get order](/api/orders/get-order#response-mobile) instead.
+
 ## Path parameters
 
 <ParamField path="order_id" type="string" required>
@@ -35,11 +37,11 @@ Returns pre-aggregated traffic usage points for a single order and summary value
 <ResponseField name="summary" type="object">
   Aggregated values:
   - `total_used_gb`
-  - `avg_per_period_gb`
+  - `avg_per_period_gb`: the average per point
 </ResponseField>
 
 <ResponseField name="points" type="array">
-  Chart points, each with:
+  Chart points, one per hour for `last_24h` and one per UTC day otherwise. A point with no data reads `0`. Each has:
   - `timestamp`
   - `used_delta_gb`
   - `used_total_gb`

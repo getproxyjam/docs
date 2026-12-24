@@ -1,9 +1,9 @@
 ---
 title: "Introduction"
-description: "ProxyJam is a proxy service that sells static residential (ISP) proxies: one IP address registered to a named carrier, priced per IP per month and held for the whole period. This API browses the catalogue, places orders and manages the proxies you hold."
+description: "ProxyJam is a proxy service that sells static residential (ISP), datacenter and mobile proxies. This API browses the catalogue, places orders and manages the proxies you hold."
 ---
 
-ProxyJam is a proxy service. What is on sale today is [static residential (ISP)](https://proxyjam.com/isp-proxies/): one IP address registered to a named internet carrier, hosted on server infrastructure, priced per IP per month and held for the whole period you pay for; the [United States catalogue](https://proxyjam.com/isp-proxies/usa/) names the carrier behind every block. Rotating residential and datacenter proxies are catalogued but not orderable, and ordering mobile rotating is gated per account — which is why this documentation still describes the mobile endpoints in full. This API gives you the same catalogue the dashboard sells from: browse offers, place orders, and manage the proxies you hold — all through a single REST API authenticated with an API key.
+ProxyJam is a proxy service. It sells [static residential (ISP) proxies](https://proxyjam.com/isp-proxies/) and [datacenter proxies](https://proxyjam.com/datacenter-proxies/), both priced per IP per month and held for the whole period you pay for, and [mobile proxies](https://proxyjam.com/mobile-proxies/) by plan per carrier. Rotating residential proxies are catalogued but not orderable yet. See [Proxy types](/overview/proxy-types) for what each one is. This API gives you the same catalogue the dashboard sells from: browse offers, place orders, and manage the proxies you hold — all through a single REST API authenticated with an API key.
 
 ## Base URL
 
@@ -30,7 +30,7 @@ Get your key from your [personal account](https://app.proxyjam.com/apikey). See 
     Query available proxy offers grouped by type, country, and availability.
   </Card>
   <Card title="Place orders" icon="cart-shopping" href="/api/orders/create-order">
-    Order proxies and receive credentials immediately after payment.
+    Order proxies and read their credentials once the order is provisioned.
   </Card>
   <Card title="Manage proxies" icon="sliders" href="/api/orders/proxy-auto-renew">
     Auto-renew, extend, change protocol, manage IP allowlists, and sync credentials.

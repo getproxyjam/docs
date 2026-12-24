@@ -8,6 +8,8 @@ Issues a link that changes the proxy's IP when it is opened, for tools that can 
 
 Calling this again replaces the link, and the previous one stops working at once. Releasing the proxy, or the end of its plan, voids it. Get order returns the current one in `reset_url`.
 
+Only for mobile rotating orders with `status: "provisioned"`: an ISP or datacenter order answers `422`. So does a proxy that was already released.
+
 <Warning>
   The link is the only credential it needs. Anyone who has it can change the proxy's IP, so treat it like a password and replace it if it leaks.
 </Warning>
@@ -20,7 +22,7 @@ Calling this again replaces the link, and the previous one stops working at once
 
 ## Response
 
-The mobile rotating proxy, with the new link in `reset_url`. Same shape as the mobile branch of [Get order](/api/orders/get-order#response-mobile).
+The mobile rotating proxy, with the new link in `reset_url`. Same shape as the mobile branch of [Get order](/api/orders/get-order#response-mobile), but read from the stored record: `signature`, the traffic figures and `auto_reset_interval_seconds` are `null`, and `tags` and `whitelisted_ips` are empty. Read Get order for their live values.
 
 ## Example
 
@@ -40,7 +42,7 @@ curl -X POST "https://api.proxyjam.com/public/v1/orders/997b4450-e7ae-4ad9-8a25-
   "host": "gw.proxyjam.com",
   "port": 24534,
   "current_ip": "203.0.113.99",
-  "auto_reset_interval_seconds": 0,
+  "auto_reset_interval_seconds": null,
   "reset_url": "https://api.proxyjam.com/public/v1/orders/reset/Xq3v…",
   "order_status": "provisioned",
   "proxy_type": "mobile"

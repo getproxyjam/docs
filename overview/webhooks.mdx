@@ -337,15 +337,14 @@ notice only. Both show the endpoint address without its query string.
 - A delivery that is delivered resets both the count and the one-hour clock.
 - [Test deliveries](#send-a-test-delivery) never count, in either direction.
 - Changing the endpoint's `url` resets the count and the clock too.
-- Turning the endpoint back on — `PATCH` with `"enabled": true`, or from the
-  dashboard — clears `disabled_reason` and `disabled_at` and resets the count
+- Turning the endpoint back on with `PATCH` and `"enabled": true` clears `disabled_reason` and `disabled_at` and resets the count
   and the clock. It does not replay what was missed.
 
 An endpoint you switched off yourself keeps `disabled_reason` set to `null`.
 
 ## Managing endpoints
 
-All six endpoints live under `https://api.proxyjam.com/public/v1`.
+All nine endpoints live under `https://api.proxyjam.com/public/v1`.
 
 | Method | Path | What it does |
 | --- | --- | --- |
@@ -355,6 +354,9 @@ All six endpoints live under `https://api.proxyjam.com/public/v1`.
 | `DELETE` | `/webhooks/{endpoint_id}` | Delete it. Answers `204` with no body. |
 | `POST` | `/webhooks/{endpoint_id}/test` | Send one test delivery and return the result. |
 | `POST` | `/webhooks/{endpoint_id}/rotate-secret` | Issue a new signing secret. Returns it once. |
+| `GET` | `/webhooks/{endpoint_id}/deliveries` | List the endpoint's deliveries. |
+| `GET` | `/webhooks/{endpoint_id}/deliveries/{delivery_id}` | One delivery with every attempt and the body it sent. |
+| `POST` | `/webhooks/{endpoint_id}/deliveries/{delivery_id}/resend` | Send a finished delivery once more. |
 
 An id that does not exist, or belongs to another account, answers
 `404 NOT_FOUND`. Errors use the usual [error envelope](/overview/errors).
@@ -435,8 +437,18 @@ curl "https://api.proxyjam.com/public/v1/webhooks?limit=50" \
 the next page; it is `null` on the last page. `offset` still works but is deprecated. See
 [Pagination](/overview/pagination).
 
-The delivery history, `GET /webhooks/{endpoint_id}/deliveries` (`limit` default `25`, max `200`),
-pages the same way.
+### Delivery history
+
+`GET /webhooks/{endpoint_id}/deliveries` (`limit` default `25`, max `200`) pages the same way. Filter it
+with `status` (`pending`, `retrying`, `delivered`, `failed`, `cancelled` or `blocked`; repeat the
+parameter for several) and `is_test`. `GET /webhooks/{endpoint_id}/deliveries/{delivery_id}` returns
+one delivery with its `attempts`, each with its `target_url` and `request_body`.
+
+`POST /webhooks/{endpoint_id}/deliveries/{delivery_id}/resend` sends a finished delivery once more, now
+and with a fresh signature, and returns it with every attempt. The automatic retries do not start
+again. It answers `409` while the delivery is `pending` or `retrying`, while the endpoint is
+disabled, and after 20 resends of one delivery. You can resend 6 times a minute per account, with a
+burst of 2; past that the call answers `429`.
 
 ### Create an endpoint
 
@@ -512,7 +524,8 @@ curl -X POST https://api.proxyjam.com/public/v1/webhooks/2f6d9b1e-8c4a-4e7f-a0b3
 Sends one signed delivery to the endpoint right away, exactly as a real one
 would be signed, and waits for the result. Use it to check your URL and your
 signature verification before real events arrive. The endpoint must be
-enabled, or the call answers `409`.
+enabled, or the call answers `409`. You can send one test a minute per account;
+past that the call answers `429` with `Retry-After`.
 
 A test delivery is easy to tell apart: `meta.is_test` is `true`, `id` starts
 with `test:`, `proxy.status` is `test`, `proxy.previous_status` is `null`,
@@ -559,8 +572,7 @@ omit `X-ProxyJam-Signature`.
 
 ## Rotating the secret
 
-Rotate the secret on a schedule, or at once if it may have leaked. In the
-dashboard, open the endpoint and choose **Rotate secret**; through the API:
+Rotate the secret on a schedule, or at once if it may have leaked:
 
 ```bash
 curl -X POST https://api.proxyjam.com/public/v1/webhooks/2f6d9b1e-8c4a-4e7f-a0b3-6d5c4e3f2a19/rotate-secret \
@@ -577,9 +589,7 @@ curl -X POST https://api.proxyjam.com/public/v1/webhooks/2f6d9b1e-8c4a-4e7f-a0b3
 </ParamField>
 
 The response is `200` with the [endpoint object](#the-endpoint-object) plus the
-new `signing_secret`, shown in this response only, like on creation. The
-dashboard shows a secret once in the same way, when you create the endpoint or
-rotate it.
+new `signing_secret`, shown in this response only, like on creation.
 
 Until `previous_secret_expires_at`, every delivery carries two signatures — the
 new secret's first, the old one's second — as described in

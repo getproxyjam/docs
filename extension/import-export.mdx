@@ -9,26 +9,29 @@ The **Import / Export** tab moves proxy configurations in and out of the extensi
 
 Choose a file or paste the content into the box, then press **Import**.
 
-Leave the format on **Auto-detect** unless you have a reason not to. It identifies the file by its structure, and it recognises exports from other proxy extensions as well as this one — a JSON backup from a different proxy manager imports without you having to say what it is.
+Leave the format on **Auto-detect** unless you have a reason not to. It identifies the file by its structure, and it recognizes exports from other proxy extensions as well as this one — a JSON backup from a different proxy manager imports without you having to say what it is.
 
-Recognised input:
+Recognized input:
 
 - ProxyJam JSON, including files written by builds before 1.0.0
+- The JSON proxy list you download from the ProxyJam dashboard
 - JSON backups from other proxy extensions
-- Plain text, one `host:port` per line
-- CSV with a header row containing `host` and `port`
+- Plain text, one proxy per line: `host:port`, `host:port:username:password`, or `username:password@host:port`, with an optional scheme such as `socks5://` in front. Without a scheme, the proxy is read as HTTP
+- CSV with a header row containing `host` and `port`, and optionally `name`, `scheme`, `username`, `password`, `remoteDns`, and `notes`
+
+The content can be up to 5 MB.
 
 ### What comes across
 
-Profiles, bypass entries, and auto-switch rules, where the source file has them. Rules are resolved to the profiles created in the same import, by name.
+Profiles, bypass entries, and auto-switch rules, where the source file has them. Rules are attached to profiles by name, counting the profiles you already had. Imported rules and bypass entries are added to yours; a fallback in a ProxyJam JSON file replaces the current one.
 
 ### The report
 
 Every import ends with a report, and it is worth reading. It counts what was created and separately lists:
 
-- **Rejected** entries — a duplicate, or over a limit.
+- **Rejected** entries — a profile that could be read but not saved, such as one with a name longer than 100 characters. Duplicates are not detected: importing the same file twice creates every profile twice.
 - **Skipped** entries — malformed, with the first few reasons shown.
-- **Rejected rules** — a condition this extension cannot express, or a target it could not resolve.
+- **Skipped rules** — a condition this extension cannot express, or a target it could not resolve.
 
 <Note>
   Malformed input never disappears silently. If a line could not be turned into a profile, the report says so and why.
@@ -36,7 +39,9 @@ Every import ends with a report, and it is worth reading. It counts what was cre
 
 ### Encrypted files
 
-If you paste or select a file the extension recognises as one of its own encrypted exports, a password field appears. Enter the password used to create it. A wrong password and a modified file are reported the same way, because they are indistinguishable — that is what the authentication tag is for.
+If you paste or select a file the extension recognizes as one of its own encrypted exports, a password field appears. Enter the password used to create it. A wrong password and a modified file are reported the same way, because they are indistinguishable — that is what the authentication tag is for.
+
+The file chooser is set to `.json`, `.txt`, `.csv`, and `.bak` files. If it will not let you pick a `.pjenc` file, open that file in a text editor and paste its contents.
 
 ## Exporting
 
@@ -44,11 +49,13 @@ Pick a format and press **Export**. The file downloads immediately.
 
 | Format | Contents |
 | --- | --- |
-| ProxyJam JSON | Everything: profiles, rules, rule sets, bypass list, fallback. |
-| Text | One `host:port` per line. |
+| ProxyJam JSON | Profiles, rules, bypass list, fallback. |
+| Text | One `scheme://host:port` per line. With passwords included, `scheme://host:port:username:password`. |
 | CSV | One row per profile, with a header. |
 
-Only ProxyJam JSON round-trips completely. Text and CSV carry profiles alone.
+Only ProxyJam JSON carries rules, the bypass list, and the fallback. Text and CSV carry profiles alone.
+
+No format carries settings, rule sets, or container assignments. After you import a ProxyJam JSON file, rules that were in a set become ungrouped, and therefore active, and favorites and failover proxies have to be set again.
 
 ### Passwords
 

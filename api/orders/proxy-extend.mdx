@@ -4,20 +4,22 @@ description: "Extend the rental period of a static proxy by months, or re-bill a
 api: "POST /orders/{order_id}/extend"
 ---
 
-Charges your wallet and extends the proxy subscription at the provider level. The endpoint routes by the order's `proxy_type`: everything but mobile is extended by whole months, and mobile rotating is re-billed for one cycle of the chosen tarification. "ISP" is not a third type here — it is the name of the `residential` product.
+Charges your wallet and extends the proxy. The endpoint routes by the order's `proxy_type`: everything but mobile is extended by whole months, and mobile rotating is re-billed for one cycle of the chosen tarification. "ISP" is not a third type here — it is the name of the `residential` product. To pay by card, crypto or SBP instead of the wallet, see [Pay for an extension](/api/orders/pay-for-extension).
+
+A static extend costs the order's own monthly price times `months`, in the currency the order was paid in, whatever the catalog shows now. A mobile rotating extend costs the current catalog price of the chosen option.
 
 <Warning>
   This action is billed immediately from your wallet balance. Ensure you have sufficient funds before calling this endpoint.
 </Warning>
 
 <Warning>
-  Extend **before** the proxy's end. Once its `expires_at` is reached, a proxy can no longer be extended, and its IP address is no longer held for you. The call answers `422` with `error.code` `PROXY_EXPIRED` and nothing is charged. Order a new proxy instead.
+  **Extend before the proxy expires.** An ISP, datacenter or mobile rotating proxy that has reached its end cannot be extended: the call answers `422` with the code `PROXY_EXPIRED` and nothing is charged. Order a new proxy instead: the IP address is no longer held for you.
 </Warning>
 
 <Warning>
-  **Mobile rotating proxies:** extending re-applies the selected tarification at the provider, which **resets** any remaining time and traffic on the current cycle. It does not append. If the current cycle still has substantial time or traffic left, you may forfeit it. Extend close to expiry.
+  **Mobile rotating proxies:** extending re-applies the selected tarification, which **resets** any remaining time and traffic on the current cycle. It does not append. If the current cycle still has substantial time or traffic left, you may forfeit it. Extend close to expiry.
 
-  Extend **before** the plan ends: once it has ended the port is released within minutes, and an expired mobile rotating proxy can no longer be extended (`422` `PROXY_EXPIRED`, as above). Buy a new one instead; it comes with a new port and address. Earlier versions of the API gave this mobile refusal the code `VALIDATION_ERROR`, with the same status and message. With [auto-renew](/api/orders/proxy-auto-renew) on, the proxy is extended from your wallet shortly before its end.
+  Extend **before** the plan ends: once it has ended the port is released within minutes, and a new purchase comes with a new port and address. Earlier versions of the API gave this mobile refusal the code `VALIDATION_ERROR`, with the same status and message. With [auto-renew](/api/orders/proxy-auto-renew) on, the proxy is extended from your wallet shortly before its end.
 
   Tariffs shorter than a day are no longer sold: extending onto one answers `422`. A proxy bought on one can be extended onto a tariff of a day or longer.
 </Warning>
@@ -31,7 +33,7 @@ Charges your wallet and extends the proxy subscription at the provider level. Th
 ## Headers
 
 <ParamField header="Idempotency-Key" type="string">
-  Replay-safe key. **Required for mobile rotating extends.** Optional for static-proxy extends. The same key returns the cached response without re-billing; a different body with the same key returns `409 ConflictError`.
+  Replay-safe key. **Required for mobile rotating extends.** Optional for static-proxy extends. The same key returns the cached response without re-billing; a different body with the same key returns `409` (`CONFLICT`). You can send it as `idempotency_key` in the body instead; the header wins when both are present.
 </ParamField>
 
 ## Request body
@@ -48,22 +50,46 @@ Charges your wallet and extends the proxy subscription at the provider level. Th
   Payment currency for the extension: `USD` (default) or `STAR`. `STAR` is
   supported for mobile rotating extends only and charges the chosen
   option's Stars price — the same value the catalog shows under
-  `currency=STAR`.
+  `currency=STAR`. A static extend is always charged in the order's own
+  currency.
+</ParamField>
+
+<ParamField body="expected_expires_at" type="string">
+  The end of the proxy as you last read it, in ISO 8601: `proxy_expires_at`
+  of an ISP or datacenter order, `expires_at` of a mobile rotating one. When
+  you send it and the proxy no longer ends at that moment, for example
+  because auto-renew has just extended it, the call answers `409` with the
+  code `PROXY_EXPIRY_CHANGED` and nothing is charged. `details.expires_at`
+  is the current end.
 </ParamField>
 
 <Note>
-  Provide exactly one of `months` or `tarification_index`. Sending both, or neither, returns `422 ValidationError`. Sending the wrong field for the order's proxy type returns `400` — the message identifies which field the proxy type expects.
+  Provide exactly one of `months` or `tarification_index`. Sending both, or neither, returns `422`. So does sending the wrong field for the order's proxy type; the message says which field it expects.
 </Note>
 
 ## Response
 
-For static proxies the response is the updated proxy object with the new `expires_at` — same shape as the `managed_proxy` object in [Get order](/api/orders/get-order). For mobile rotating proxies the response matches the mobile shape in Get order (the `type: "mobile"` variant) — see the example below for the full superset.
+For static proxies the response is the [proxy object](/api/orders/proxy-sync#response) with the new `expires_at`. For mobile rotating proxies the response matches the mobile shape in Get order (the `type: "mobile"` variant) — see the example below for the full superset.
 
 Both shapes include an extend-specific field:
 
 <ResponseField name="previous_expires_at" type="string | null">
   The `expires_at` value **before** this extend call. Only populated on extend responses; `null` everywhere else. Lets clients render a before/after diff.
 </ResponseField>
+
+## Errors
+
+| HTTP | `error.code` | When |
+| --- | --- | --- |
+| `404` | `NOT_FOUND` | No such order on your account. |
+| `409` | `INSUFFICIENT_FUNDS` | The wallet does not cover the extension. |
+| `409` | `PROXY_EXPIRY_CHANGED` | The proxy no longer ends at `expected_expires_at`. Read the order again before you decide to extend. |
+| `409` | `OPERATION_IN_PROGRESS` | Another paid operation on this proxy, or an earlier call with this key, is still running. Retry in a minute with the same key. |
+| `409` | `CONFLICT` | The `Idempotency-Key` was used with a different body. |
+| `422` | `PROXY_EXPIRED` | The proxy has ended or was released. |
+| `422` | `VALIDATION_ERROR` | A field is wrong, the order is not `provisioned`, or the offer or tariff is no longer sold. |
+
+You do not pay in these cases: either nothing is charged, or the charge goes back to your wallet. The one exception is `422` `OPERATION_HELD`: the charge went through, but the result could not be confirmed. The payment is held until support settles it. Do not extend again with a new key.
 
 ## Example — static proxy
 
@@ -90,7 +116,12 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
 ```json Response
 {
   "order_id": "997b4450-e7ae-4ad9-8a25-996e582049c9",
-  "provider_proxy_id": "1836367",
+  "id": "1836367",
+  "host": "92.113.88.106",
+  "port": 42416,
+  "username": "<proxy-username>",
+  "password": "<proxy-password>",
+  "protocol": "HTTP",
   "status": "active",
   "expires_at": "2026-04-21T14:22:39Z",
   "auto_renew": true,
@@ -117,16 +148,24 @@ curl -X POST "https://api.proxyjam.com/public/v1/orders/f603a37e-ea14-41e8-9131-
 
 ```python Python
 import uuid
-from proxyjam import ProxyJamClient
 
-with ProxyJamClient(api_key="pj_live_...") as proxyjam:
-    proxy = proxyjam.orders.extend(
-        "f603a37e-ea14-41e8-9131-a0bb56223b6d",
-        tarification_index=0,
-        idempotency_key=str(uuid.uuid4()),
-    )
-    print("new expiry:", proxy.expires_at)
-    print("previous:   ", proxy.previous_expires_at)
+import httpx
+
+# orders.extend() in the Python SDK takes no idempotency key, which a mobile
+# rotating extend requires, so this example calls the API directly.
+response = httpx.post(
+    "https://api.proxyjam.com/public/v1/orders/f603a37e-ea14-41e8-9131-a0bb56223b6d/extend",
+    headers={
+        "X-API-Key": "pj_live_...",
+        "Idempotency-Key": str(uuid.uuid4()),
+    },
+    json={"tarification_index": 0},
+    timeout=120,
+)
+response.raise_for_status()
+proxy = response.json()
+print("new expiry:", proxy["expires_at"])
+print("previous:   ", proxy["previous_expires_at"])
 ```
 
 ```json Response
@@ -135,7 +174,7 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
   "id": "f603a37e-ea14-41e8-9131-a0bb56223b6d",
   "status": "active",
   "auto_renew": false,
-  "expires_at": "2026-06-07T12:34:05.761517Z",
+  "expires_at": "2026-06-08T11:34:46.671495Z",
   "host": "gw.proxyjam.com",
   "port": 29156,
   "username": "pj_f603a37eea14",
@@ -160,15 +199,15 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
   "currency": "USD",
   "promo_code_id": null,
   "discount_usd": null,
-  "created_at": "2026-06-07T06:33:01.184801Z",
+  "created_at": "2026-06-06T12:33:01.184801Z",
   "updated_at": "2026-06-07T11:34:47.671495Z",
   "payment_intent_id": null,
-  "previous_expires_at": "2026-06-07T11:34:05.761517Z"
+  "previous_expires_at": "2026-06-07T12:34:05.761517Z"
 }
 ```
 
 </CodeGroup>
 
 <Note>
-  Operators can enable the `orders.mobile.extend.too_early_guard` feature flag to block mobile extends when more than 30 % of the current cycle is still remaining. The flag is off by default; when on, the API returns a `400` with a message asking the caller to extend closer to expiry.
+  Operators can enable the `orders.mobile.extend.too_early_guard` feature flag to block mobile extends when more than 30 % of the current cycle is still remaining. The flag is off by default; when on, the API returns a `422` with a message asking the caller to extend closer to expiry.
 </Note>

@@ -32,11 +32,11 @@ Page through the list with `limit` and `cursor`: pass `next_cursor` back as `cur
   <Expandable title="NotificationResponse">
     <ResponseField name="id" type="string">Notification UUID.</ResponseField>
     <ResponseField name="user_id" type="string">Recipient user UUID.</ResponseField>
-    <ResponseField name="channel" type="string">Delivery channel: `in_app`, `email`.</ResponseField>
+    <ResponseField name="channel" type="string">Always `in_app`: this list holds in-app notifications only.</ResponseField>
     <ResponseField name="subject" type="string">Notification title.</ResponseField>
     <ResponseField name="body" type="string">Notification content.</ResponseField>
-    <ResponseField name="status" type="string">Delivery status: `pending`, `sent`, `delivered`, `failed`.</ResponseField>
-    <ResponseField name="priority" type="string">Priority: `low`, `normal`, `high`.</ResponseField>
+    <ResponseField name="status" type="string">Delivery status: `pending`, `sent`, `delivered`, `failed`, or `read` once the user has read it.</ResponseField>
+    <ResponseField name="priority" type="string">Priority: `low`, `normal`, `high`, `critical`.</ResponseField>
     <ResponseField name="created_at" type="string">ISO 8601 creation timestamp.</ResponseField>
     <ResponseField name="sent_at" type="string">When the notification was sent. `null` if not yet sent.</ResponseField>
     <ResponseField name="delivered_at" type="string">When delivery was confirmed. `null` if not confirmed.</ResponseField>

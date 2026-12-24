@@ -24,7 +24,7 @@ Changes the proxy's IP, like [Reset proxy IP](/api/mobile/reset-proxy-ip), but t
 | HTTP | When |
 | --- | --- |
 | `404` | The link was replaced, or the proxy was released or its plan has ended. |
-| `429` | The IP cannot change again yet, or the link was opened too often. `Retry-After` says how many seconds to wait. |
+| `429` | The IP cannot change again yet, or the link was opened too often (more than 10 times a minute from one address, with a burst of 5). `Retry-After` says how many seconds to wait. |
 
 ## Example
 

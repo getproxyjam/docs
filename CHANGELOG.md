@@ -5,7 +5,17 @@ Notable changes to the ProxyJam API documentation. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- A review of every page against the API, the MCP server, the Python SDK and ProxyJam Connector 1.3.0:
+  the quickstart runs end to end, orders are documented as flat objects, `POST /orders` reads its
+  idempotency key from the body, access tokens last 15 minutes, datacenter and mobile proxies are on
+  sale, and a static proxy speaks one protocol at a time.
+
 ### Added
+
+- A new page, Pay for an extension (`/api/orders/pay-for-extension`), and two-factor sign-in on the
+  Sign in page.
 
 - Cursor pagination on the list endpoints (orders, order extensions, wallet and user transactions,
   IP check history, notifications, webhook endpoints and deliveries, referral rewards): `cursor`

@@ -20,7 +20,7 @@ CryptoCloud allows payment with cryptocurrency. When you place an order with `"p
 ```json
 {
   "payment_method": "cryptocloud",
-  "payment_intent_id": "pi_abc123",
+  "payment_intent_id": "5a9e2c41-0b7d-4f3a-8e6c-1d2b3a4c5e6f",
   "payment_url": "https://pay.cryptocloud.plus/..."
 }
 ```
@@ -29,7 +29,9 @@ After payment is confirmed, CryptoCloud sends a webhook to ProxyJam, which activ
 
 ## Card
 
-`"payment_method": "stripe"` opens a hosted card checkout and returns a `payment_url` the same way. Available to authenticated users.
+`"payment_method": "stripe"` opens a hosted card checkout and returns a `payment_url` the same way.
+
+An account can have at most three unfinished card payments at once, orders and top-ups together. A fourth answers `429` `RATE_LIMIT_EXCEEDED`, with `Retry-After` set to when a place frees up.
 
 ## SBP
 
@@ -38,7 +40,7 @@ After payment is confirmed, CryptoCloud sends a webhook to ProxyJam, which activ
 ```json
 {
   "payment_method": "rollypay",
-  "payment_intent_id": "pi_abc123",
+  "payment_intent_id": "5a9e2c41-0b7d-4f3a-8e6c-1d2b3a4c5e6f",
   "payment_url": "https://pay.rollypay.io/pay/..."
 }
 ```
@@ -50,6 +52,8 @@ After payment is confirmed, CryptoCloud sends a webhook to ProxyJam, which activ
 ## Unpaid orders and the payment window
 
 An order placed with an external payment method (card, crypto, SBP or Telegram Stars) starts in `waiting_payment`. While it stays there, `GET /orders` and `GET /orders/{order_id}` return its `payment_url`, so you can send the customer back to the payment page.
+
+An order of several proxies paid by card or crypto can be one payment for the whole sum. `POST /orders` then answers a single element with `id: null`, an `order_batch_id` and one `payment_url`. Keep that link: the orders are created, and appear in `GET /orders`, only once the payment succeeds.
 
 If the payment window closes before the payment arrives, the order becomes `expired` and `payment_url` is `null`. Nothing was charged, and the order stays `expired`: to buy, place a new order.
 

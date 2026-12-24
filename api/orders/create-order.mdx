@@ -4,12 +4,14 @@ description: "Place a proxy order as an authenticated user."
 api: "POST /orders"
 ---
 
-Places a new proxy order. The proxies are provisioned immediately after a successful payment.
+Places one order per proxy. With `"payment_method": "wallet"` the amount is deducted from your balance at once and the proxies are provisioned in the background: the response carries `status: "paid"` and no credentials yet. Read [Get order](/api/orders/get-order) until `status` is `provisioned`.
 
-Use `"payment_method": "wallet"` to deduct from your wallet balance instantly, or `"payment_method": "cryptocloud"` to pay with crypto and receive a redirect URL.
+Any other payment method, such as `"payment_method": "cryptocloud"`, returns a `payment_url` to send the customer to. Provisioning starts once the payment arrives.
+
+All three products are ordered here: ISP (`residential`), datacenter and mobile rotating.
 
 <Tip>
-  Send an `idempotency_key` to make this request safe to retry. See [Idempotency](/overview/idempotency).
+  Send an `idempotency_key` in the body to make this request safe to retry. See [Idempotency](/overview/idempotency).
 </Tip>
 
 ## Request body
@@ -18,12 +20,16 @@ Use `"payment_method": "wallet"` to deduct from your wallet balance instantly, o
   ID of the proxy offer from the catalog.
 </ParamField>
 
-<ParamField body="payment_method" type="string" required>
-  `wallet` or `cryptocloud`.
+<ParamField body="payment_method" type="string" default="wallet">
+  `wallet`, `cryptocloud`, `stripe`, `rollypay` or `telegram_stars`. A method that is not open to your account answers `403`. See [Payment methods](/overview/payment-methods).
+</ParamField>
+
+<ParamField body="payment_currency" type="string">
+  `USD` or `STAR`. Send `STAR` with `wallet` to pay from your Stars balance. `telegram_stars` is always charged in `STAR` and every other method in `USD`; a currency the method does not take answers `422`. `telegram_stars` also needs a Telegram account linked to your ProxyJam account.
 </ParamField>
 
 <Note>
-  The proxy's type, IP version, protocol and location all come from the offer —
+  The proxy's type, IP version, protocol and location all come from the offer:
   there are no request fields for them. Pick where you want the proxy by
   choosing the right `offer_id`: the catalog exposes `country_code` and
   `locations` (every region/city the offer's ISP is known to serve) on every
@@ -33,49 +39,58 @@ Use `"payment_method": "wallet"` to deduct from your wallet balance instantly, o
 </Note>
 
 <ParamField body="quantity" type="integer" default="1">
-  Number of proxies.
+  Number of proxies, from `1` to `50`. Each proxy is a separate order.
 </ParamField>
 
-<ParamField body="period_days" type="integer" default="30">
-  Rental period in days — a legacy alternative to `tarification_index`. It
+<ParamField body="period_days" type="integer">
+  Rental period in days, a legacy alternative to `tarification_index`. It
   must exactly match one of the offer's `options` periods (`30`, `60`, …,
   `360` for residential/datacenter); the server resolves it to that option
   and returns `422` when no option matches. When `tarification_index` is
-  sent, `period_days` (if present) must match the chosen option's
-  `period_days` exactly.
+  sent, leave `period_days` out: if present, it must match the chosen
+  option's `period_days` (`1` for a tariff shorter than a day). With neither
+  field, a residential or datacenter order is placed for 30 days.
 </ParamField>
 
 <ParamField body="tarification_index" type="integer">
-  Index into the offer's `options` array — the primary way to pick a
-  price/period for **every** offer kind. The order is charged the chosen
-  option's price for its full period (multiplied by `quantity`). Required
-  for mobile rotating offers, which sell only pre-registered tariff
-  triples.
-</ParamField>
-
-<ParamField body="bandwidth_gb" type="integer">
-  Optional traffic limit in GB. Leave unset for unlimited (where supported).
+  Index into the offer's `options` array, the primary way to pick a
+  price/period for **every** offer kind. Each proxy is charged the chosen
+  option's price for its full period. Required for mobile rotating offers,
+  where several tariffs share a period.
 </ParamField>
 
 <ParamField body="auto_renew" type="boolean" default="false">
-  Automatically renew when the period ends.
+  Automatically renew when the period ends. See [Set auto-renew](/api/orders/proxy-auto-renew).
 </ParamField>
 
-<ParamField body="notes" type="string">
-  Optional private notes for your reference.
+<ParamField body="promo_code" type="string">
+  Promo code for a discount. Accepted for orders paid in USD only.
 </ParamField>
 
 <ParamField body="idempotency_key" type="string">
-  UUID for idempotent request handling.
+  UUID for idempotent request handling. This endpoint reads the key from the body only: an `Idempotency-Key` header is ignored, so a retry that relies on it places and charges a second order.
 </ParamField>
 
 ## Response
 
-<ResponseField name="id" type="string">Order UUID.</ResponseField>
+`201` with an **array** of orders, one per proxy. The fields below are those of each order; [Get order](/api/orders/get-order) and [List orders](/api/orders/list-orders) return the same ones.
+
+<Note>
+  With `cryptocloud` or `stripe` and a `quantity` above `1`, the whole purchase is one payment. The array then holds a single element with `id: null`, an `order_batch_id`, the `total_usd` of all the proxies and one `payment_url`. The separate orders are created once that payment succeeds; find them with [List orders](/api/orders/list-orders).
+</Note>
+
+<ResponseField name="id" type="string | null">Order UUID. `null` while several proxies wait for one payment.</ResponseField>
+<ResponseField name="order_batch_id" type="string | null">Set when several proxies are paid with one payment, `null` otherwise.</ResponseField>
+<ResponseField name="offer_id" type="integer">Catalog offer the order was placed against.</ResponseField>
 <ResponseField name="status" type="string">
   Order status. One of: `new`, `waiting_payment`, `paid`, `provisioning_failed`, `provisioned`, `cancelled`, `refunded`, `expired`. See [Order statuses](#order-statuses).
 </ResponseField>
-<ResponseField name="total_usd" type="number">Total charged in USD.</ResponseField>
+<ResponseField name="total_usd" type="number">Order total in USD. `0.0` for an order paid in Stars.</ResponseField>
+<ResponseField name="total_amount" type="string">Order total in the order's `currency`.</ResponseField>
+<ResponseField name="currency" type="string">`USD` or `STAR`.</ResponseField>
+<ResponseField name="protocol" type="string">Protocol the order was placed with. The one the proxy speaks now is `proxy_protocol`.</ResponseField>
+<ResponseField name="period_days" type="integer">Rental period in days, never below `1`.</ResponseField>
+<ResponseField name="period_seconds" type="integer | null">Length of the tariff in seconds. Read it for tariffs shorter than a day.</ResponseField>
 <ResponseField name="payment_method" type="string">
   The payment method the order was placed with. See [Payment methods](/overview/payment-methods).
 </ResponseField>
@@ -85,22 +100,30 @@ Use `"payment_method": "wallet"` to deduct from your wallet balance instantly, o
 <ResponseField name="payment_url" type="string">
   Where to send the customer to pay. Set while `status` is `waiting_payment` for any external payment method (card checkout, crypto, SBP, Telegram Stars), `null` otherwise. [List orders](/api/orders/list-orders) and [Get order](/api/orders/get-order) return it too, so a payment link can be fetched again while the order is still waiting.
 </ResponseField>
-<ResponseField name="proxy_access" type="array">
-  Populated once the order is `provisioned`. Each item:
-  <Expandable title="ProxyAccess">
-    <ResponseField name="id" type="string">Provider proxy ID.</ResponseField>
-    <ResponseField name="host" type="string">Proxy hostname or IP.</ResponseField>
-    <ResponseField name="port" type="integer">Proxy port.</ResponseField>
-    <ResponseField name="username" type="string">Authentication username.</ResponseField>
-    <ResponseField name="password" type="string">Authentication password.</ResponseField>
-    <ResponseField name="protocol" type="string">Connection protocol.</ResponseField>
-    <ResponseField name="status" type="string">Proxy status.</ResponseField>
-    <ResponseField name="expires_at" type="string">ISO 8601 expiry timestamp.</ResponseField>
-    <ResponseField name="whitelisted_ips" type="array">List of allowed source IPs.</ResponseField>
-    <ResponseField name="bandwidth_total_gb" type="number">Total traffic limit in GB.</ResponseField>
-    <ResponseField name="bandwidth_used_gb" type="number">Traffic already used in GB.</ResponseField>
-  </Expandable>
-</ResponseField>
+<ResponseField name="proxy_host" type="string | null">Proxy hostname or IP. This field and the proxy fields below are `null` until the order is `provisioned`.</ResponseField>
+<ResponseField name="proxy_port" type="integer | null">Proxy port.</ResponseField>
+<ResponseField name="proxy_username" type="string | null">Authentication username.</ResponseField>
+<ResponseField name="proxy_password" type="string | null">Authentication password.</ResponseField>
+<ResponseField name="proxy_protocol" type="string | null">Protocol the proxy speaks now.</ResponseField>
+<ResponseField name="proxy_status" type="string | null">Proxy status.</ResponseField>
+<ResponseField name="proxy_expires_at" type="string | null">ISO 8601 expiry timestamp.</ResponseField>
+<ResponseField name="current_ip" type="string | null">Current exit IP of a mobile rotating proxy, `null` for other types.</ResponseField>
+<ResponseField name="bandwidth_total_gb" type="number | null">Total traffic limit in GB, `null` when not reported.</ResponseField>
+<ResponseField name="bandwidth_used_gb" type="number | null">Traffic already used in GB, `null` when not reported.</ResponseField>
+<ResponseField name="whitelisted_ips" type="array">List of allowed source IPs. Empty until the order is `provisioned`.</ResponseField>
+
+## Errors
+
+| HTTP | `error.code` | When |
+| --- | --- | --- |
+| `403` | `FORBIDDEN` | The payment method or the proxy type is not open to your account. `details.feature` names the flag. |
+| `404` | `NOT_FOUND` | No such offer. |
+| `404` | `OFFER_UNAVAILABLE` | The offer exists but is off sale. |
+| `409` | `INSUFFICIENT_FUNDS` | The wallet does not cover the whole purchase. |
+| `409` | `MOBILE_PORTS_EXHAUSTED` | Not enough free mobile rotating ports. Nothing is charged. |
+| `409` | `CONFLICT` | A request with this `idempotency_key`, or another order of the same offer, is still being processed: retry. Or the payment the key opened has expired (`details.code` is `checkout_expired`): place the order with a new key. |
+| `422` | `VALIDATION_ERROR` | A field is invalid, or the chosen tariff is not sold. |
+| `429` | `RATE_LIMIT_EXCEEDED` | The rate limit below, or three card payments are already open: finish one, or wait for `Retry-After`. |
 
 ## Order statuses
 
@@ -112,7 +135,7 @@ An order moves through these values in `status`. An unpaid order ends in `expire
 | `waiting_payment` | Waiting for the customer to pay. For an external payment method, `payment_url` is set. |
 | `paid` | Payment received; provisioning is queued or in progress. |
 | `provisioned` | The proxy has been allocated and is usable. |
-| `provisioning_failed` | Provisioning failed; a refund is issued or pending. |
+| `provisioning_failed` | Provisioning failed, for example because the chosen proxies ran out of stock. The payment is returned to your balance. |
 | `cancelled` | Cancelled before provisioning completed. |
 | `refunded` | Fully refunded. |
 | `expired` | The payment window closed unpaid. Nothing was charged. |
@@ -133,12 +156,12 @@ An order moves through these values in `status`. An unpaid order ends in `expire
 curl -X POST https://api.proxyjam.com/public/v1/orders \
   -H "X-API-Key: pj_AbCdEf..." \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000" \
   -d '{
     "offer_id": 42,
     "payment_method": "wallet",
-    "quantity": 2,
-    "period_days": 30
+    "quantity": 1,
+    "tarification_index": 0,
+    "idempotency_key": "550e8400-e29b-41d4-a716-446655440000"
   }'
 ```
 
@@ -148,54 +171,62 @@ from proxyjam import ProxyJamClient
 with ProxyJamClient(api_key="pj_live_...") as proxyjam:
     orders = proxyjam.orders.create(
         offer_id=42,
-        quantity=2,
-        period_days=30,
+        quantity=1,
+        tarification_index=0,
         payment_method="wallet",
         idempotency_key="550e8400-e29b-41d4-a716-446655440000",
     )
-    order = orders[0]
-    print(order.id, order.status, order.proxy_host, order.proxy_port)
+    for order in orders:
+        print(order.id, order.status)
+
+    # The credentials appear once the order is provisioned.
+    order = proxyjam.orders.get(orders[0].id)
 ```
 
 ```json Response
-{
-  "id": "order-uuid-here",
-  "user_id": "user-uuid",
-  "offer_id": 42,
-  "status": "provisioned",
-  "total_usd": 7.0,
-  "proxy_type": "residential",
-  "ip_version": "IPv4",
-  "protocol": "HTTP",
-  "country": "US",
-  "city": null,
-  "isp": "Lumina Broadband",
-  "quantity": 2,
-  "period_days": 30,
-  "bandwidth_gb": null,
-  "auto_renew": false,
-  "notes": null,
-  "created_at": "2024-01-15T10:00:00Z",
-  "updated_at": "2024-01-15T10:00:05Z",
-  "payment_method": "wallet",
-  "payment_intent_id": null,
-  "payment_url": null,
-  "proxy_access": [
-    {
-      "id": "1836367",
-      "host": "proxy.ProxyJam.com",
-      "port": 10001,
-      "username": "usr_abc",
-      "password": "<proxy-password>",
-      "protocol": "HTTP",
-      "status": "active",
-      "expires_at": "2024-02-14T10:00:00Z",
-      "whitelisted_ips": [],
-      "bandwidth_total_gb": 1.0,
-      "bandwidth_used_gb": 0.0
-    }
-  ]
-}
+[
+  {
+    "id": "order-uuid-here",
+    "order_batch_id": null,
+    "offer_id": 42,
+    "status": "paid",
+    "total_usd": 5.89,
+    "total_amount": "5.89",
+    "currency": "USD",
+    "quantity": 1,
+    "proxy_type": "residential",
+    "ip_version": "IPv4",
+    "protocol": "HTTP",
+    "country": "US",
+    "city": null,
+    "isp": "Lumina Broadband",
+    "period_days": 30,
+    "period_seconds": null,
+    "bandwidth_gb": null,
+    "auto_renew": false,
+    "created_at": "2024-01-15T10:00:00Z",
+    "updated_at": "2024-01-15T10:00:00Z",
+    "promo_code_id": null,
+    "discount_usd": null,
+    "payment_method": "wallet",
+    "payment_intent_id": null,
+    "payment_url": null,
+    "proxy_host": null,
+    "proxy_port": null,
+    "proxy_username": null,
+    "proxy_password": null,
+    "proxy_protocol": null,
+    "proxy_status": null,
+    "proxy_expires_at": null,
+    "current_ip": null,
+    "bandwidth_total_gb": null,
+    "bandwidth_used_gb": null,
+    "traffic_remaining_mb": null,
+    "traffic_total_mb": null,
+    "traffic_unlimited": false,
+    "whitelisted_ips": []
+  }
+]
 ```
 
 </CodeGroup>
