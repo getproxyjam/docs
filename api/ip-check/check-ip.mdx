@@ -9,7 +9,7 @@ reading. The verdict follows a fixed rule — it is never an average of the
 scores, because the sources use incompatible scales.
 
 Billable. Send an `Idempotency-Key` so a retry replays the original answer
-instead of paying twice. Free checks are your delivered, active proxy orders (refunded ones excluded)
+instead of paying twice. Free checks are your delivered proxy orders (refunded ones excluded)
 minus the free checks you have already used, and a repeat of a recent check on
 the same address is free for everyone. Each further check costs $0.10. Use [Get check quota](/api/ip-check/get-quota) to see what is left
 before you call.
@@ -35,6 +35,15 @@ answers `403`.
 </ParamField>
 
 ## Response
+
+<ResponseField name="ip" type="string">
+  The address that was checked, in canonical form.
+</ResponseField>
+
+<ResponseField name="checked_at" type="string">
+  When the address was scored. A reused answer keeps the time of the original
+  check.
+</ResponseField>
 
 <ResponseField name="verdict" type="string">
   `clean`, `suspicious`, `risky` or `blacklisted`.
@@ -92,10 +101,10 @@ answers `403`.
 
 | Status | Meaning |
 | --- | --- |
-| `403` | The feature is not enabled for your account. |
-| `409` | Insufficient USD balance (`details.required` is the price), or the `Idempotency-Key` was already used for a different address. |
+| `403` | The feature is not enabled for your account, or the key only reads (`INSUFFICIENT_SCOPE`), as an agent-registered key does. |
+| `409` | Insufficient USD balance (`details.required` is the price), the `Idempotency-Key` was already used for a different address, or another check of yours is still running (`OPERATION_IN_PROGRESS`). Your checks run one at a time; retry in a minute. |
 | `422` | The address is unparseable or not publicly routable. |
-| `429` | Too many checks. `details.retry_after` and the `Retry-After` header give the delay in seconds. |
+| `429` | Too many checks: the limit is 5 a minute with a burst of 2. `details.retry_after` and the `Retry-After` header give the delay in seconds. |
 | `503` | Too few sources answered. **Nothing was charged.** |
 
 ## Example

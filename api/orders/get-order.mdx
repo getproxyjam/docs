@@ -14,7 +14,7 @@ Returns full details for a single order, including proxy credentials once the or
 
 ## Response
 
-Same shape as [Create order response](/api/orders/create-order#response). `status` is one of `new`, `waiting_payment`, `paid`, `provisioning_failed`, `provisioned`, `cancelled`, `refunded`, `expired` — see [Order statuses](/api/orders/create-order#order-statuses).
+One order object, with the fields listed under [Create order response](/api/orders/create-order#response): the proxy's connection details are the top-level `proxy_host`, `proxy_port`, `proxy_username`, `proxy_password`, `proxy_protocol`, `proxy_status` and `proxy_expires_at`. `status` is one of `new`, `waiting_payment`, `paid`, `provisioning_failed`, `provisioned`, `cancelled`, `refunded`, `expired` — see [Order statuses](/api/orders/create-order#order-statuses).
 
 <ResponseField name="payment_url" type="string">
   Where to send the customer to pay. Set while `status` is `waiting_payment` for any external payment method (card checkout, crypto, SBP, Telegram Stars), `null` otherwise.
@@ -25,16 +25,22 @@ Same shape as [Create order response](/api/orders/create-order#response). `statu
 </Note>
 
 <Note>
-  You can only retrieve orders that belong to your account. Requesting another user's order returns `403 Forbidden`.
+  You can only retrieve orders that belong to your account. An unknown order and another user's order both answer `404 Not Found`.
 </Note>
 
 <Note id="response-mobile">
-  **Mobile rotating orders** return a flat live-snapshot shape, fetched
-  from the upstream provider on each request. The response carries
+  **Mobile rotating orders** return a flat live-snapshot shape, read
+  from the proxy network on each request. The response carries
   `"type": "mobile"` and a **superset** of fields: the live state
-  (`signature`, `tags`, `current_ip`, `status`) plus durable order
-  metadata (`country`, `city`, `isp`, `period_days`, `period_seconds`,
-  `total_usd`, `created_at`, …).
+  (`signature`, `tags`, `current_ip`, `status`, and the plan's traffic in
+  `traffic_total_mb`, `traffic_remaining_mb` and `traffic_unlimited`) plus
+  durable order metadata (`country`, `city`, `isp`, `period_days`,
+  `period_seconds`, `total_usd`, `created_at`, …).
+
+  When the network cannot be read, the call still answers `200` from the
+  stored record: `current_ip` is the last known one, `signature`, the two
+  traffic figures and `auto_reset_interval_seconds` are `null`, and `tags`
+  and `whitelisted_ips` are empty.
 
   `auto_reset_interval_seconds` is how often the IP changes on its own
   (`0`: off; see [Change proxy IP automatically](/api/mobile/auto-reset-proxy-ip)),
@@ -46,13 +52,18 @@ Same shape as [Create order response](/api/orders/create-order#response). `statu
   `period_seconds: 3600`.
 
   An order that was never provisioned — `new`, `waiting_payment`,
-  `expired` or `cancelled` — has no live proxy to read. It returns the
+  `expired`, `cancelled` or `provisioning_failed` — has no live proxy to
+  read. It returns the
   ordinary order record described under **Response** instead of this
   snapshot, with `payment_url` included.
 
+  While a mobile rotating order is `paid` and its port is not ready yet,
+  this call answers `422` (`Proxy is not provisioned yet`). Retry after a
+  few seconds, or follow the order in [List orders](/api/orders/list-orders).
+
   Two fields look similar but mean different things:
-  `status` is the **state of the proxy** — `"active"`, `"expired"` or
-  `"cancelled"`; `order_status` is the **order lifecycle** value (e.g.
+  `status` is the **state of the proxy** — `"active"`, `"cancelled"` once
+  its port is released, or `"expired"` after a refund; `order_status` is the **order lifecycle** value (e.g.
   `"provisioned"`).
 
   The Python SDK dispatches automatically: `proxyjam.orders.get()` returns
@@ -86,32 +97,32 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
 ```json Residential Response
 {
   "id": "order-uuid-here",
+  "order_batch_id": null,
+  "offer_id": 42,
   "status": "provisioned",
-  "total_usd": 7.0,
+  "total_usd": 5.89,
+  "total_amount": "5.89",
+  "currency": "USD",
   "proxy_type": "residential",
   "ip_version": "IPv4",
   "protocol": "HTTP",
   "country": "US",
-  "quantity": 2,
+  "isp": "Lumina Broadband",
+  "quantity": 1,
   "period_days": 30,
+  "auto_renew": false,
   "payment_method": "wallet",
   "payment_intent_id": null,
   "payment_url": null,
-  "proxy_access": [
-    {
-      "id": "1836367",
-      "host": "proxy.ProxyJam.com",
-      "port": 10001,
-      "username": "usr_abc",
-      "password": "<proxy-password>",
-      "protocol": "HTTP",
-      "status": "active",
-      "expires_at": "2024-02-14T10:00:00Z",
-      "whitelisted_ips": [],
-      "bandwidth_total_gb": 1.0,
-      "bandwidth_used_gb": 0.0
-    }
-  ]
+  "proxy_host": "203.0.113.24",
+  "proxy_port": 10001,
+  "proxy_username": "usr_abc",
+  "proxy_password": "<proxy-password>",
+  "proxy_protocol": "HTTP",
+  "proxy_status": "active",
+  "proxy_expires_at": "2024-02-14T10:00:00Z",
+  "current_ip": null,
+  "whitelisted_ips": []
 }
 ```
 
@@ -132,6 +143,9 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
   "reset_url": null,
   "tags": ["scrape"],
   "whitelisted_ips": [],
+  "traffic_total_mb": 5000,
+  "traffic_remaining_mb": 4870,
+  "traffic_unlimited": false,
   "order_status": "provisioned",
   "proxy_type": "mobile",
   "ip_version": "IPv4",

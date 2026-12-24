@@ -64,7 +64,8 @@ curl https://api.proxyjam.com/public/v1/ip-check/echo \
 | Status | When |
 | --- | --- |
 | 401 | No credential, or one we do not recognise. |
-| 429 | Too many calls. This endpoint is cheap but not free to serve; space out a retry loop. |
+| 403 | The key does not hold `account:read`, as an unclaimed agent-registered key does not. |
+| 429 | Too many calls: the limit is 30 a minute with a burst of 10. This endpoint is cheap but not free to serve; space out a retry loop. |
 
 <Note>
 Nothing here is billable and no free-check allowance is spent. The allowance

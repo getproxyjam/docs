@@ -18,7 +18,33 @@ Authenticates the user and returns a new pair of JWT tokens.
 
 ## Response
 
-Same shape as [Sign up](/api/auth/sign-up#response).
+Same shape as [Sign up](/api/auth/sign-up#response), with status `200`. A wrong email or password answers `401` `UNAUTHORIZED`.
+
+### Two-factor sign-in
+
+When the account has two-factor authentication on, the answer is also `200` but carries no tokens:
+
+```json
+{
+  "two_factor_required": true,
+  "challenge": "<challenge>",
+  "expires_in": 300
+}
+```
+
+Finish the sign-in with a code from the authenticator app, or an unused recovery code. No credential is needed:
+
+```bash
+curl -X POST https://api.proxyjam.com/public/v1/users/2fa/verify \
+  -H "Content-Type: application/json" \
+  -d '{"challenge": "<challenge>", "code": "123456"}'
+```
+
+The answer has the tokens, in the shape above. A wrong code answers `422`. A challenge takes five codes and lasts five minutes; after that it answers `401`, and you sign in again. For scripts, use an [API key](/overview/authentication): it is not asked for a code.
+
+## Rate limit
+
+10 requests a minute per caller, with a burst of 5. Past that the call answers `429` with `Retry-After` in seconds; see [Rate limits](/overview/errors#rate-limits).
 
 ## Example
 
@@ -38,14 +64,16 @@ curl -X POST https://api.proxyjam.com/public/v1/users/sign-in \
   "access_token": "<YOUR_ACCESS_TOKEN>",
   "refresh_token": "<YOUR_REFRESH_TOKEN>",
   "token_type": "bearer",
-  "expires_in": 86400,
+  "expires_in": 900,
   "user": {
     "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
     "email": "you@example.com",
     "is_active": true,
     "is_verified": true,
+    "locale": "en",
     "created_at": "2024-01-15T10:00:00Z"
-  }
+  },
+  "client_ip": "203.0.113.7"
 }
 ```
 

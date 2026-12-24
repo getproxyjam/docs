@@ -4,7 +4,7 @@ description: "Return the authenticated user's wallets, one row per currency."
 api: "GET /wallets"
 ---
 
-Returns every active wallet the authenticated user owns, with one row per currency. A USD wallet is created automatically on first access; other currency wallets appear once they are initialised (e.g. STAR via a Telegram Stars top-up).
+Returns every active wallet the authenticated user owns, with one row per currency. A wallet appears once it is first used: a USD wallet with your first top-up or your first call to [`GET /wallet/balance`](/api/wallet/balance), a STAR wallet with a Telegram Stars top-up. Until then the list is empty.
 
 <Note>
   Authenticate with either a Bearer JWT (web sessions) or an `X-API-Key` header (server-to-server). The same response is returned in both cases.
@@ -20,8 +20,8 @@ Returns every active wallet the authenticated user owns, with one row per curren
       UUID of the wallet.
     </ResponseField>
 
-    <ResponseField name="balance" type="number">
-      Current balance in the wallet's currency.
+    <ResponseField name="balance" type="string">
+      Current balance in the wallet's currency, as a decimal string.
     </ResponseField>
 
     <ResponseField name="currency" type="string">
@@ -53,12 +53,12 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
   "wallets": [
     {
       "wallet_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-      "balance": 42.50,
+      "balance": "42.50",
       "currency": "USD"
     },
     {
       "wallet_id": "0a1b2c3d-4e5f-6789-abcd-ef0123456789",
-      "balance": 120,
+      "balance": "120.00",
       "currency": "STAR"
     }
   ]
@@ -68,5 +68,5 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
 </CodeGroup>
 
 <Tip>
-  To fetch a single currency, use [`GET /wallets/{currency}/balance`](/api/wallet/balance) or the SDK helper `proxyjam.wallets.get_balance("USD")`.
+  To fetch a single currency, use `GET /wallets/{currency}/balance` or the SDK helper `proxyjam.wallets.get_balance("USD")`. Both answer `404` while you have no wallet in that currency.
 </Tip>

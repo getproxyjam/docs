@@ -9,7 +9,7 @@ ProxyJam Connector is a browser extension for Chrome, Microsoft Edge, and Firefo
 <Note>
   The extension is a separate product from the ProxyJam proxy service documented in the rest of this site. It works with whatever proxies you configure, whether you bought them from ProxyJam or somewhere else, and installing it does not sign you in to anything.
 
-  It has one optional connection to the service: the [ProxyJam account tab](/extension/proxyjam-account), where you can sign in, buy a proxy, and connect to it. That tab is the only part of the extension that talks to a server, and it sends nothing until you sign in. Everything else works without it.
+  It has one optional connection to the service: the [ProxyJam account tab](/extension/proxyjam-account), where you can sign in, buy a proxy, and connect to it. Only that tab and the popup buttons on your ProxyJam proxies contact ProxyJam, and nothing is sent until you sign in. Everything else works without it.
 </Note>
 
 ## Install
@@ -22,7 +22,7 @@ ProxyJam Connector is a browser extension for Chrome, Microsoft Edge, and Firefo
     Same package as Chrome, installed from the Chrome Web Store.
   </Card>
   <Card title="Firefox" icon="firefox" href="https://addons.mozilla.org/firefox/addon/proxyjam-connector/?utm_source=docs">
-    Firefox 128 or later.
+    Firefox 140 or later.
   </Card>
 </CardGroup>
 
@@ -30,28 +30,36 @@ ProxyJam Connector is a browser extension for Chrome, Microsoft Edge, and Firefo
 
 Everything lives in your browser's local extension storage on your own device. There is no sync, no telemetry, and no remote configuration.
 
-The extension is **offline by default**: it makes no network request at all until you opt into one of the optional checks or sign in to a ProxyJam account, and each of those additionally requires you to grant a permission. Nothing is sent in the resting state.
+The extension is **offline by default**: it makes no network request at all until you opt into one of the optional checks or sign in to a ProxyJam account. When a feature needs a browser permission, the browser asks at that moment, never on install. Nothing is sent in the resting state.
 
-Proxy passwords are never shown back to you in the interface, are redacted from every log, and are excluded from exports unless you explicitly include them.
+Saved proxy passwords are not shown back to you in the interface, except in the [**Copy credentials**](/extension/proxyjam-account#credentials) dialog for a ProxyJam proxy. They are redacted from every log, and excluded from exports unless you explicitly include them.
 
 ## Proxy modes
 
-The popup switches between four modes:
+The popup switches between three modes:
 
 | Mode | What it does |
 | --- | --- |
-| Direct | No proxy. Traffic goes out as normal. |
+| Direct (no proxy) | Traffic goes out as normal. |
 | A saved profile | All traffic goes through that one proxy. |
-| Auto | Traffic is routed per site by your [auto-switch rules](/extension/auto-switch-rules). |
-| System | Defers to the operating system's proxy settings. |
+| Auto (rules) | Traffic is routed per site by your [auto-switch rules](/extension/auto-switch-rules). |
 
 Your choice survives a browser restart.
+
+## The popup
+
+- **Power button.** Turns the proxy you used last on or off. **Alt+Shift+P** does the same without opening the popup. If there is nothing to return to, it turns on the first profile in your list.
+- **Status.** The toolbar icon is gray while no proxy is in use. The badge reads **ON** for a single profile and **AUTO** for rules. A red **!** or an amber **AUTH** means something is wrong: see [Troubleshooting](/extension/support#troubleshooting).
+- **Exit IP.** Off until you press **Turn on**. After that, the popup shows your exit IP, country, city, and ping each time you open it or switch proxies. The button turns on **External IP check** and **Geo / ASN lookup** in [Settings](/extension/settings#network-checks).
+- **WebRTC protection.** Press **Protect** to stop sites from reading your real and local IP through WebRTC. The browser asks for its privacy permission first. You can turn it off in [Settings](/extension/settings#webrtc-protection).
+- **Private windows.** The proxy does not apply in incognito or private windows until you allow the extension there. The popup tells you when that is the case.
+- **HTTP / SOCKS5 switch.** Shown on static ProxyJam proxies. See [Changing the protocol](/extension/proxyjam-account#changing-the-protocol).
 
 ## Profiles
 
 A profile is one proxy: scheme, host, port, and optionally a username and password. Supported schemes are `http`, `https`, `socks4`, `socks5`, and `quic`.
 
-Profiles also carry a name, notes, a colour tag, a favourite flag, a remote-DNS flag, and an optional [failover target](/extension/health-checks). There is no limit on how many you keep.
+Profiles also carry a name, notes, a color, a favorite flag, a remote-DNS flag, and an optional [failover proxy](/extension/health-checks). There is no limit on how many you keep.
 
 ## Features
 
@@ -83,15 +91,16 @@ It never fakes a capability. Where a browser cannot do something, the interface 
 | Capability | Chrome and Edge | Firefox |
 | --- | --- | --- |
 | Switching, rules, bypass list | Yes, compiled to a PAC script | Yes, resolved per request |
-| Proxy authentication without a dialog | Yes | Yes |
-| SOCKS5 username and password | No. Chrome itself does not support it, so credentials are stored but ignored — use an IP allowlist instead | Yes |
+| Access to all sites, asked for when you first need it | Needed for proxies with a username and password | Needed for every proxy. Without it, requests go direct |
+| HTTP and HTTPS proxy authentication without a dialog | Yes, once access is allowed | Yes, once access is allowed |
+| SOCKS5 username and password | No. Chrome itself does not support it, so credentials are stored but ignored. Use an HTTP proxy or an IP allowlist instead | Yes |
 | URL and path rules on HTTPS | Hostname only. Chrome strips the path before the PAC script sees it | Full URL |
 | Per-container proxies | No. Chrome exposes no container information to extensions, so the build carries no Containers tab | Yes |
 | [DNS-leak verdict](/extension/dns-leak) | Reported as unavailable | Reported as unavailable |
 
 ## Import and export
 
-The extension reads its own JSON, JSON backups from other proxy extensions, plain text, and CSV — detecting the format from the file's structure — and maps third-party rule patterns onto its own rule types. A pattern it cannot map is reported rather than approximated.
+The extension reads its own JSON, the JSON proxy list you download from the ProxyJam dashboard, JSON backups from other proxy extensions, plain text, and CSV — detecting the format from the file's structure — and maps third-party rule patterns onto its own rule types. A pattern it cannot map is reported rather than approximated.
 
 Exports are written as `proxyjam-connector.json`, `proxies.txt`, or `proxies.csv`. Passwords are stripped unless you opt in. You can also encrypt the whole export with a password, which produces a `proxyjam-connector.pjenc` file — the encryption runs entirely in your browser.
 

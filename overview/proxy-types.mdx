@@ -11,26 +11,29 @@ Each proxy offer has a `kind` field describing the underlying network type.
 | Kind | What it is | Orderable |
 | --- | --- | --- |
 | `residential` | One static IP address registered to a named consumer internet carrier and hosted on server infrastructure. Priced per IP per month and held for the whole period you pay for. Sold under the name [**ISP proxies**](https://proxyjam.com/isp-proxies/), and elsewhere as [static residential proxies](https://proxyjam.com/static-residential-proxies/). | Yes |
-| `mobile` | An IP address on a mobile carrier network (4G/5G), rotating on request or on a timer, billed by traffic plan. | Gated — enabled per account |
-| `datacenter` | An IP address hosted in a data centre, announced by a hosting ASN. | No |
+| `mobile` | An IP address on a mobile carrier network (4G/5G), rotating on request or on a timer, billed by traffic plan. Sold under the name [**mobile rotating proxies**](https://proxyjam.com/mobile-proxies/). | Yes |
+| `datacenter` | One static IP address hosted in a data center, announced by a hosting ASN. Sold by country, under the name [**datacenter proxies**](https://proxyjam.com/datacenter-proxies/). | Yes |
 
 <Note>
 `kind: residential` is the **static ISP** product, not a rotating pool. The
 name is historical: it is the value the catalog stores and the value
-`POST /orders` expects in `proxy_type`, so it cannot change without breaking
+orders return in `proxy_type`, so it cannot change without breaking
 every integration. Rotating residential is catalogued under the same `kind`
 and distinguished by `mode` (`static` versus `rotating`); only `static` is on
 sale today.
 
-Ordering `mobile` is gated behind a per-account flag and returns
-`FeatureDisabled` unless your account has it. `datacenter` offers appear in
-the catalog when the upstream stocks them and are not orderable.
+Selling a kind can be switched off for a time. Creating an order then answers
+`403` `FORBIDDEN`, and `error.details.feature` names the flag. An ISP or
+datacenter offer that is out of stock reads `is_available: false`, and ordering
+it answers `404` `OFFER_UNAVAILABLE`.
 
 Mobile rotating proxies are sold from a limited pool of ports. While it is
 full, mobile offers read `is_available: false` and creating a mobile order
 returns `409` `MOBILE_PORTS_EXHAUSTED`, before anything is charged. A port
-goes back to the pool within minutes of its proxy's end, so a mobile
-rotating proxy cannot be extended once it has expired.
+goes back to the pool within minutes of its proxy's end.
+
+No proxy of any kind can be extended once it has expired: the extend answers
+`422` `PROXY_EXPIRED` and nothing is charged.
 </Note>
 
 ## Options per kind
@@ -41,13 +44,13 @@ option's full-period price (times `quantity`). Prices render in the
 requested catalog `currency` (`USD` or `STAR`) — the shown price is
 exactly what checkout charges.
 
-### Residential (ISP) options
+### Residential (ISP) and datacenter options
 
 Each offer includes a list of `options`, where each option has:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `price` | `float` | Price in the requested catalog currency |
+| `price` | `float \| null` | Price in the requested catalog currency. `null` when the option is not priced in it yet |
 | `period_days` | `int` | Rental period |
 | `period_name` | `string` | Human-readable period label (e.g., `"30 days"`) |
 | `tarification_index` | `int \| null` | Selector to pass when creating an order |
@@ -58,22 +61,20 @@ Mobile options additionally include traffic-based billing:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `price` | `float` | Price in the requested catalog currency |
+| `price` | `float \| null` | Price in the requested catalog currency. `null` when the option is not priced in it yet |
 | `traffic_mb` | `int \| null` | Included traffic in MB |
 | `period_days` | `int` | Rental period in whole days; `0` for a tariff shorter than a day |
 | `period_seconds` | `int \| null` | Rental period in seconds. Read it for tariffs shorter than a day (`3600` is one hour) |
 | `period_name` | `string` | Human-readable period label (e.g., `"1h"`, `"1 day"`) |
 | `traffic_name` | `string` | Traffic label (e.g., `"5 GB"`) |
 | `tarification_index` | `int` | Selector to pass when creating an order (required for mobile rotating) |
+| `purchasable` | `bool` | `false` for a tariff you cannot buy now, such as one shorter than a day. Checkout refuses it |
 
 ## Protocols and IP versions
 
-When placing an order, you can specify:
+Both come from the offer. `POST /orders` has no field for either, and the order's `protocol` and `ip_version` show what you got. Read an offer's `ip_version` in the catalog.
 
-- `protocol` — `HTTP`, `HTTPS`, or `SOCKS5`
-- `ip_version` — `IPv4` or `IPv6`
-
-Not all offers support every combination. Check the catalog for what each offer supports. For what to type into a SOCKS5 client and where names are resolved, see [SOCKS5 configuration fields and DNS](https://guides.proxyjam.com/proxy-setup/proxy-routing-tunneling/socks5-proxy-configuration-fields/).
+A static proxy (ISP or datacenter) speaks one protocol at a time, `HTTP` or `SOCKS5`. Switch it with [`POST /orders/{order_id}/protocol`](/api/orders/proxy-change-protocol), and use the host, port and credentials in the response from then on: the port can differ from the old one. For what to type into a SOCKS5 client and where names are resolved, see [SOCKS5 configuration fields and DNS](https://guides.proxyjam.com/proxy-setup/proxy-routing-tunneling/socks5-proxy-configuration-fields/).
 
 ## Filtering the catalog
 

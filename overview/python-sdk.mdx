@@ -3,15 +3,19 @@ title: "Python SDK"
 description: "Install the ProxyJam Python client and make your first API call."
 ---
 
-The official Python client wraps the ProxyJam API with typed resources for catalog browsing, wallets, orders, proxy management, proxy self-checks and IP reputation checks.
+The official Python client wraps the ProxyJam API with typed resources for catalog browsing, wallets, orders, proxy management, webhooks, proxy self-checks and IP reputation checks.
 
 ## Install
 
 ```bash
-pip install proxyjam
+pip install "proxyjam @ git+https://github.com/getproxyjam/clients"
 ```
 
-Requires Python 3.13+.
+Requires Python 3.13+ and Git. To check a SOCKS5 proxy with `proxies.check()`, install the optional extra:
+
+```bash
+pip install "proxyjam[socks] @ git+https://github.com/getproxyjam/clients"
+```
 
 ## Authentication
 
@@ -91,7 +95,9 @@ while True:
         break
 ```
 
-`offset` is still accepted but deprecated. See [Pagination](/overview/pagination).
+SDK 0.5.0 has no `cursor`: page with `offset` there, for example
+`proxyjam.orders.list(limit=100, offset=100)`. `proxyjam.__version__` shows which one you have (`import proxyjam`).
+From 0.6.0 `offset` is still accepted but deprecated. See [Pagination](/overview/pagination).
 
 ## Errors
 
@@ -100,10 +106,10 @@ All API failures raise subclasses of `ProxyJamError`. Use the specific subclasse
 | Class | When it's raised |
 | --- | --- |
 | `AuthenticationError` | Missing or invalid `X-API-Key` |
-| `PermissionError` | The key authenticates but lacks the required scope |
+| `PermissionError` | The key authenticates but lacks the required scope, or the feature is off for your account |
 | `NotFoundError` | The target resource does not exist |
-| `ConflictError` | Idempotency-key replay with a different body, or other state conflict |
-| `RateLimitError` | The caller exceeded the request rate limit |
+| `ConflictError` | Idempotency-key replay with a different body, not enough balance (`code` is `INSUFFICIENT_FUNDS`), or other state conflict |
+| `RateLimitError` | The caller exceeded the request rate limit; `retry_after` holds the wait in seconds |
 | `ValidationError` | The request body or query failed schema validation |
 | `ServerError` | 5xx response from the API |
 | `ProxyJamConnectionError` | TCP / DNS / TLS failure before a response was received |
@@ -116,7 +122,9 @@ from proxyjam import ProxyJamClient, NotFoundError
 
 with ProxyJamClient(api_key="pj_live_...") as proxyjam:
     try:
-        order = proxyjam.orders.get("missing-order-id")
+        order = proxyjam.orders.get("00000000-0000-4000-8000-000000000000")
     except NotFoundError:
         print("order not found")
 ```
+
+An id that is not a UUID raises `ValidationError` instead.

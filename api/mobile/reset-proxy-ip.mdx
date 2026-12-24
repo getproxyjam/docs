@@ -4,10 +4,12 @@ description: "Rotate the public IP for a mobile rotating proxy."
 api: "POST /orders/{order_id}/reset"
 ---
 
-Triggers an immediate IP rotation at the upstream pool. The proxy keeps the same host/port and credentials; only the externally-visible IP changes.
+Triggers an immediate IP rotation. The proxy keeps the same host/port and credentials; only the externally-visible IP changes.
+
+Only for mobile rotating orders with `status: "provisioned"`: an ISP or datacenter order answers `422`.
 
 <Note>
-  This makes a live call to the upstream pool. There is no charge per reset, but excessive rotation may be rate-limited at the pool level.
+  There is no charge per reset, but a proxy needs a pause between changes. A reset that comes too soon answers `429`; wait the number of seconds in `Retry-After`.
 </Note>
 
 ## Path parameters
@@ -18,11 +20,11 @@ Triggers an immediate IP rotation at the upstream pool. The proxy keeps the same
 
 ## Response
 
-Live snapshot of the mobile rotating proxy after the rotation. Same shape as the mobile branch of [Get order](/api/orders/get-order#response-mobile) — the response includes the refreshed `current_ip` along with the rest of the proxy state.
+Live snapshot of the mobile rotating proxy after the rotation. Same shape as the mobile branch of [Get order](/api/orders/get-order#response-mobile) — the response includes the refreshed `current_ip` along with the rest of the proxy state. `current_ip` is `null` while the modem is still reconnecting.
 
 ## Rate limit
 
-60 requests a minute per caller, with a burst of 30 — it waits on the upstream pool, whose capacity every customer shares. Past that the call answers `429` with `Retry-After` in seconds; see [Rate limits](/overview/errors#rate-limits).
+60 requests a minute per caller, with a burst of 30 — it waits on the proxy network, whose capacity every customer shares. Past that the call answers `429` with `Retry-After` in seconds; see [Rate limits](/overview/errors#rate-limits).
 
 ## Example
 

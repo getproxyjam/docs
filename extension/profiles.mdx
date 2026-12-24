@@ -1,6 +1,6 @@
 ---
 title: "Profiles"
-description: "Create, edit, and organise the proxies the extension switches between."
+description: "Create, edit, and organize the proxies the extension switches between."
 ---
 
 A profile is one proxy. Everything else in the extension — modes, rules, containers, health checks — points at a profile, so this is the first tab you use. The extension is not available in Safari; there, set the proxy through [Safari proxy settings on Mac and iPhone](https://guides.proxyjam.com/proxy-setup/browsers-extensions/safari-macos-system-proxy-setup/).
@@ -13,8 +13,8 @@ Press **Add** and fill in the form. Only four fields are required:
 
 | Field | Notes |
 | --- | --- |
-| Name | Anything you like. It is what the popup and the rule targets show. |
-| Scheme | `http`, `https`, `socks4`, `socks5`, or `quic`. |
+| Name | Anything you like, up to 100 characters. It is what the popup and the rule targets show. |
+| Scheme | `http`, `https`, `socks4`, `socks5`, or `quic`. Firefox has no QUIC proxy type and uses a `quic` profile as an HTTP proxy. |
 | Host | Hostname or IP address. No scheme prefix, no port. |
 | Port | 1–65535. |
 
@@ -22,21 +22,31 @@ The rest are optional:
 
 - **Username / password** — for proxies that require authentication. See [Credentials](#credentials) below.
 - **Notes** — free text, yours to use.
-- **Colour tag** — a dot on the row, for telling groups apart at a glance.
-- **Favourite** — starred profiles sort to the top of the popup.
-- **Remote DNS** — resolve hostnames at the proxy rather than locally. On by default for SOCKS5, because resolving locally is exactly what leaks the name you are trying to hide.
-- **Failover target** — the profile to switch to if a [health check](/extension/health-checks) finds this one unreachable.
+- **Color** — a dot on the row, for telling groups apart at a glance.
+- **Favorite** — puts a star next to the name on the Profiles tab. **Star** on the row does the same. It does not change the order in the popup.
+- **Remote DNS** — resolve hostnames at the proxy rather than locally. On by default in the form. It takes effect on SOCKS profiles in Firefox; Chrome always resolves through a SOCKS5 proxy.
+- **Failover proxy** — the profile to switch to if a [health check](/extension/health-checks) finds this one unreachable. The field appears once you have a second profile.
+
+### The network access prompt
+
+When you save a profile with a username or password, the browser asks for access to all sites. Without that access the extension cannot answer the proxy's login. On Firefox it asks for every profile, because Firefox sends a request through the extension only for sites the extension can access.
+
+The profile is saved whatever you answer. If you refuse, you are not asked again; grant it later with the **Network access permission** in [Settings](/extension/settings#network-checks).
 
 ## Credentials
 
-Passwords are stored in your browser's local extension storage and are **never shown back to you**. The form shows an empty password field even for a profile that has one; typing into it replaces the stored value, leaving it alone keeps it.
+Passwords are stored in your browser's local extension storage and are **not shown back to you** in this form. The password field is empty even for a profile that has one, with a line under it saying whether a password is saved. Typing into the field replaces the stored value, leaving it alone keeps it.
+
+**Paste** next to each field fills it from the clipboard; the browser asks for clipboard access the first time. **Show** reveals what you have just typed. If a value starts or ends with a space, the form points it out and offers **Remove spaces**.
+
+To test a saved login, open the profile with **Edit** and press **Check login and password**. The check routes the browser through that proxy for a moment, sends one request to `ipify.org`, and then restores your routing. The result says whether the login or the network is the problem.
 
 The same rule holds everywhere else: passwords are redacted from every log line, excluded from the state the interface reads, and left out of exports unless you explicitly ask for them.
 
 <Warning>
   **SOCKS5 credentials do not work on Chrome or Edge.** Chrome's proxy API accepts a SOCKS5 server but provides no way to authenticate to it, so a username and password on a SOCKS5 profile are simply ignored by the browser.
 
-  The extension says so on the profile itself rather than storing credentials that silently do nothing. Firefox honours SOCKS5 authentication normally. HTTP and HTTPS proxy authentication works on every browser.
+  The extension says so on the profile itself rather than storing credentials that silently do nothing. Firefox honors SOCKS5 authentication normally. HTTP and HTTPS proxy authentication works on every browser once network access is allowed.
 </Warning>
 
 ## Finding a profile
@@ -47,14 +57,18 @@ Three controls sit above the list:
 - **Scheme filter** narrows to one of the five schemes.
 - **Sort** — manual order, name, newest, or recently updated.
 
-Manual order is the order you arranged by hand, and it is what the popup uses. The other sorts change only what you are looking at.
+Manual order is the order the profiles were added in, and the popup follows it. In the popup, a ProxyJam proxy that expires within three days moves to the end, and an expired one is hidden unless it is the active proxy. The other sorts change only what you are looking at.
 
 ## Duplicate and delete
 
-**Duplicate** copies every field into a new profile, so a proxy that differs only in port or credentials takes one edit instead of six. A duplicate is always an ordinary local profile, even when the original mirrored a [ProxyJam order](/extension/proxyjam-account).
+**Duplicate** copies every field except the favorite star into a new profile named with *(copy)* at the end, so a proxy that differs only in port or credentials takes one edit instead of six. A duplicate is always an ordinary local profile, even when the original mirrored a [ProxyJam order](/extension/proxyjam-account).
 
-**Delete** asks first, and cannot be undone. Rules pointing at a deleted profile are reported rather than silently re-routed, and container assignments pointing at it are dropped.
+**Delete** asks first, and cannot be undone. If the profile is the active one, the extension switches to Direct. Container assignments and failover settings pointing at it are cleared.
+
+<Warning>
+  Rules are not cleaned up. A rule that targets a deleted profile stays in the list without a notice: on Chrome and Edge it is skipped, and on Firefox the sites it matches go direct. If the fallback was the deleted profile, unmatched sites go direct. Point your rules and the fallback at another profile first.
+</Warning>
 
 ## Switching to a profile
 
-Use the popup. Click the toolbar icon and pick a profile to send all traffic through it, or pick Direct, Auto, or System. Your choice survives a browser restart.
+Use the popup. Click the toolbar icon and pick a profile to send all traffic through it, or pick **Direct (no proxy)** or **Auto (rules)**. The power button turns the last proxy you used on or off. Your choice survives a browser restart.

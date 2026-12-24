@@ -6,14 +6,18 @@ api: "GET /wallet/balance"
 
 Returns the user's current wallet balance. A wallet is created automatically on first access.
 
+<Note>
+  This endpoint is deprecated but still works. New clients should use `GET /wallets/{currency}/balance` or [`GET /wallets`](/api/account/list-wallets). Unlike this endpoint, `GET /wallets/{currency}/balance` does not create a wallet and answers `404` until you have one.
+</Note>
+
 ## Response
 
 <ResponseField name="wallet_id" type="string">
   UUID of the wallet.
 </ResponseField>
 
-<ResponseField name="balance" type="number">
-  Current balance in USD.
+<ResponseField name="balance" type="string">
+  Current balance in USD, as a decimal string.
 </ResponseField>
 
 <ResponseField name="currency" type="string">
@@ -41,8 +45,8 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
 
 ```json Response
 {
-  "wallet_id": "wallet-uuid",
-  "balance": 42.50,
+  "wallet_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "balance": "42.50",
   "currency": "USD"
 }
 ```

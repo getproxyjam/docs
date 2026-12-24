@@ -3,7 +3,7 @@ title: "Apple OAuth"
 description: "Authenticate or link accounts with Apple."
 ---
 
-ProxyJam supports Sign in with Apple for sign-in and account linking. See the [Authentication guide](/overview/authentication) for the full flow.
+ProxyJam supports Sign in with Apple for sign-in and account linking. These endpoints serve browser sign-in; for scripts and servers use an [API key](/overview/authentication).
 
 ## Endpoints
 
@@ -41,9 +41,11 @@ ProxyJam supports Sign in with Apple for sign-in and account linking. See the [A
   Authorization code from Apple.
 </ParamField>
 
-<ParamField body="state" type="string">
-  CSRF state parameter.
+<ParamField body="state" type="string" required>
+  CSRF state parameter, as it was in the authorization URL. Valid for 10 minutes.
 </ParamField>
+
+The request must also carry the `pj_oauth_nonce` cookie that `GET /auth/apple` set in the same browser. Without the cookie or the state the call answers `422`.
 
 <ParamField body="id_token" type="string">
   Identity token from Apple. Optional because the backend can also retrieve it from the token exchange.
@@ -85,7 +87,9 @@ Requires `Authorization: Bearer <access_token>`.
   Apple authorization code.
 </ParamField>
 
-**Response:**
+An Apple account that is already linked to another user answers `409` `ACCOUNT_LINKED_ELSEWHERE`.
+
+**Response** (`201`):
 
 <ResponseField name="provider" type="string">`apple`</ResponseField>
 <ResponseField name="provider_email" type="string">Email address on the Apple account (if provided).</ResponseField>
@@ -103,7 +107,7 @@ Requires `Authorization: Bearer <access_token>`.
 Requires `Authorization: Bearer <access_token>`.
 
 <Warning>
-  You cannot unlink Apple if it is your only authentication method and you have no password set.
+  You cannot unlink Apple until you can sign in with an email and a password, even if another provider is linked. The call answers `422` `PASSWORD_SIGN_IN_REQUIRED`.
 </Warning>
 
 ---

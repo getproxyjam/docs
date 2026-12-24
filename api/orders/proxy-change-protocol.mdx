@@ -4,7 +4,9 @@ description: "Switch a proxy between HTTP and SOCKS5 protocols."
 api: "POST /orders/{order_id}/protocol"
 ---
 
-Changes the protocol of a provisioned proxy by calling the upstream provider. After the switch, the local record is updated to reflect the new protocol, port, and credentials returned by the provider.
+Switches a provisioned proxy to the other protocol. A proxy speaks one protocol at a time: use the `host`, `port` and credentials from the response from then on, since the port can differ from the old one.
+
+Works for ISP and datacenter orders with `status: "provisioned"`; any other order status answers `422`. A mobile rotating order answers `422` too, and so does a proxy that already uses the requested protocol.
 
 ## Path parameters
 
@@ -15,20 +17,20 @@ Changes the protocol of a provisioned proxy by calling the upstream provider. Af
 ## Body
 
 <ParamField body="new_type" type="string" required>
-  Target protocol. Must be one of `HTTP` or `SOCKS5`.
+  Target protocol. Must be one of `HTTP` or `SOCKS5`, in uppercase.
 </ParamField>
 
 ## Response
 
-Updated proxy object after the protocol change. Same shape as the `managed_proxy` object in [Get order](/api/orders/get-order).
+The [proxy object](/api/orders/proxy-sync#response) after the change.
 
 <Note>
-  This endpoint makes a live call to the upstream provider. The proxy may briefly be unavailable during the protocol switch.
+  This endpoint makes a live call to the proxy network. The proxy may briefly be unavailable during the protocol switch.
 </Note>
 
 ## Rate limit
 
-10 requests a minute per caller, with a burst of 5 — it waits on the upstream pool, whose capacity every customer shares. Past that the call answers `429` with `Retry-After` in seconds; see [Rate limits](/overview/errors#rate-limits).
+10 requests a minute per caller, with a burst of 5 — it waits on the proxy network, whose capacity every customer shares. Past that the call answers `429` with `Retry-After` in seconds; see [Rate limits](/overview/errors#rate-limits).
 
 ## Example
 
@@ -49,14 +51,13 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
         "997b4450-e7ae-4ad9-8a25-996e582049c9",
         "SOCKS5",
     )
-    print(proxy.protocol, proxy.port)
+    print(proxy.protocol, proxy.host, proxy.port)
 ```
 
 ```json Response
 {
   "order_id": "997b4450-e7ae-4ad9-8a25-996e582049c9",
-  "provider_proxy_id": "1836367",
-  "provider_order_id": "019c8094-c196-7b71-852f-4e5e2e2fceff",
+  "id": "1836367",
   "host": "92.113.88.106",
   "port": 42416,
   "username": "<proxy-username>",
@@ -67,7 +68,8 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
   "auto_renew": true,
   "whitelisted_ips": [],
   "bandwidth_total_gb": 1.0,
-  "bandwidth_used_gb": 0.1
+  "bandwidth_used_gb": 0.1,
+  "previous_expires_at": null
 }
 ```
 

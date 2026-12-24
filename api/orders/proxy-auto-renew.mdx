@@ -4,7 +4,11 @@ description: "Enable or disable automatic renewal for a proxy."
 api: "POST /orders/{order_id}/auto-renew"
 ---
 
-Turns automatic renewal on or off. When it is on, the proxy is extended from your wallet before it expires.
+Turns automatic renewal on or off. When it is on, the proxy is extended from your wallet before it expires. Works for ISP, datacenter and mobile rotating orders with `status: "provisioned"`; any other order status answers `422`.
+
+<Note>
+  **ISP and datacenter proxies** are renewed several days before their end, for the same period as the original order, at the price that order was placed at and in its currency. If the balance is short, auto-renew is switched off and you are notified.
+</Note>
 
 <Note>
   **Mobile rotating proxies** on a tariff of a day or longer are extended from your wallet shortly before the end of each cycle, on the tariff the proxy runs on, at the current price, in the order's currency. The time left on the ending cycle is not carried over: the new cycle starts when the renewal runs. If the balance is short, auto-renew is switched off, you are notified, and the proxy expires at the end of its cycle. A proxy on a tariff shorter than a day is not renewed.
@@ -24,7 +28,7 @@ Turns automatic renewal on or off. When it is on, the proxy is extended from you
 
 ## Response
 
-Updated proxy object. Residential orders return the standard `managed_proxy` shape (see [Get order](/api/orders/get-order#response)).
+ISP and datacenter orders return the [proxy object](/api/orders/proxy-sync#response).
 
 <Note>
   **Mobile rotating orders** return a live snapshot instead — shape with
@@ -35,7 +39,7 @@ Updated proxy object. Residential orders return the standard `managed_proxy` sha
 
 ## Rate limit
 
-10 requests a minute per caller, with a burst of 5 — it waits on the upstream pool, whose capacity every customer shares. Past that the call answers `429` with `Retry-After` in seconds; see [Rate limits](/overview/errors#rate-limits).
+10 requests a minute per caller, with a burst of 5 — it waits on the proxy network, whose capacity every customer shares. Past that the call answers `429` with `Retry-After` in seconds; see [Rate limits](/overview/errors#rate-limits).
 
 ## Example
 
@@ -61,10 +65,15 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
         print("mobile signature:", result.signature)
 ```
 
-```json Residential Response
+```json ISP and datacenter Response
 {
   "order_id": "997b4450-e7ae-4ad9-8a25-996e582049c9",
-  "provider_proxy_id": "1836367",
+  "id": "1836367",
+  "host": "92.113.88.106",
+  "port": 42416,
+  "username": "<proxy-username>",
+  "password": "<proxy-password>",
+  "protocol": "HTTP",
   "auto_renew": false,
   "status": "active",
   "expires_at": "2026-03-21T14:22:39Z"

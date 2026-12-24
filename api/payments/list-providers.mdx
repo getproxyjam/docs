@@ -11,7 +11,7 @@ Returns the payment providers currently available for depositing funds into your
 Array of provider objects.
 
 <ResponseField name="id" type="string">
-  Provider identifier. Pass this as `provider_id` when creating a payment intent, or as `payment_method` when creating an order.
+  Provider identifier. Pass this as `provider_id` when creating a payment intent, or as `payment_method` when creating an order. `wallet` pays for orders only.
 </ResponseField>
 
 <ResponseField name="name" type="string">
@@ -68,7 +68,7 @@ curl https://api.proxyjam.com/public/v1/payments/providers \
     "currencies": ["USD"],
     "min_amount": 100,
     "max_amount": 100000,
-    "commission_percentage": 1.9,
+    "commission_percentage": 2.0,
     "commission_fixed_cents": 0
   },
   {
@@ -76,7 +76,7 @@ curl https://api.proxyjam.com/public/v1/payments/providers \
     "name": "SBP",
     "currencies": ["USD"],
     "min_amount": 100,
-    "max_amount": 100000,
+    "max_amount": 9090,
     "commission_percentage": 10.0,
     "commission_fixed_cents": 0
   }

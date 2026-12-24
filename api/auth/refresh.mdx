@@ -6,6 +6,8 @@ api: "POST /users/refresh"
 
 Issues a new `access_token` using a valid `refresh_token`. The refresh token is unchanged.
 
+A refresh token is valid for 7 days from the sign-in, and refreshing does not extend it. After that, or once its session is signed out, the call answers `401`: sign in again.
+
 ## Request body
 
 <ParamField body="refresh_token" type="string" required>
@@ -31,7 +33,7 @@ curl -X POST https://api.proxyjam.com/public/v1/users/refresh \
   "access_token": "<NEW_ACCESS_TOKEN>",
   "refresh_token": "<YOUR_REFRESH_TOKEN>",
   "token_type": "bearer",
-  "expires_in": 86400,
+  "expires_in": 900,
   "user": { ... }
 }
 ```

@@ -4,7 +4,9 @@ description: "Mark a notification as read."
 api: "POST /notifications/mark-read"
 ---
 
-Marks a specific notification as read by setting its `read_at` timestamp.
+Marks a specific notification as read by setting its `read_at` timestamp and its `status` to `read`. A notification that does not exist or belongs to another user answers `404`.
+
+To mark every unread notification at once, call `POST /notifications/mark-all-read` with no body. It returns `{"marked": 3}`, the number it marked.
 
 ## Request body
 
@@ -30,8 +32,8 @@ curl -X POST https://api.proxyjam.com/public/v1/notifications/mark-read \
 ```json Response
 {
   "id": "notif-uuid-1",
-  "subject": "Your order is active",
-  "status": "delivered",
+  "subject": "Proxies Ready",
+  "status": "read",
   "read_at": "2024-01-15T11:30:00Z"
 }
 ```

@@ -4,7 +4,7 @@ description: "Retrieve aggregated traffic usage for all user proxies."
 api: "GET /orders/traffic-usage/summary"
 ---
 
-Returns traffic usage chart data and summary metrics aggregated across all proxies of the authenticated user.
+Returns traffic usage chart data and summary metrics aggregated across all proxies of the authenticated user. Mobile rotating proxies add nothing to these figures: their traffic is not collected here, see [Get order traffic usage](/api/orders/get-order-traffic-usage).
 
 ## Query parameters
 
@@ -17,7 +17,7 @@ Returns traffic usage chart data and summary metrics aggregated across all proxi
 </ParamField>
 
 <ParamField query="proxy_status" type="string">
-  Optional proxy status filter: `active`, `expiring`, `expired`.
+  Optional proxy status filter: `active`, `expiring` (ends within 7 days), `expired`, `all`.
 </ParamField>
 
 ## Response

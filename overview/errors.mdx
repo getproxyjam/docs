@@ -14,7 +14,7 @@ comes back in the same shape. There is no second format to special-case.
     "code": "INSUFFICIENT_FUNDS",
     "message": "Insufficient funds",
     "details": { "required": 0.1, "available": 0.0 },
-    "request_id": "01J8XZK4Q9F3T7B2M6N0PVWCEA"
+    "request_id": "req_3f9a1c7e5b204d68"
   }
 }
 ```
@@ -25,8 +25,8 @@ comes back in the same shape. There is no second format to special-case.
 </ResponseField>
 
 <ResponseField name="error.message" type="string">
-  Human-readable, and localised where a translation exists — by the locale saved
-  on your account, falling back to `Accept-Language`. Safe to show a user, not
+  Human-readable, and localized where a translation exists, by the
+  `Accept-Language` header of the request. Safe to show a user, not
   safe to parse.
 </ResponseField>
 
@@ -49,22 +49,28 @@ comes back in the same shape. There is no second format to special-case.
 | `VALIDATION_ERROR` | `422` | The request body or a parameter failed validation, including an invalid `cursor` or a `cursor` sent with a non-zero `offset` (see [Pagination](/overview/pagination)). |
 | `UNAUTHORIZED` | `401` | Missing, expired, or malformed credentials. |
 | `FORBIDDEN` | `403` | Authenticated, but not allowed — including a feature that is off for your account. |
+| `INSUFFICIENT_SCOPE` | `403` | The API key or token does not hold the scope this route needs. `details.required_scope` names it; `full-access` means a key without a scope restriction. |
 | `NOT_FOUND` | `404` | No such resource or path, or the resource belongs to someone else. |
+| `OFFER_UNAVAILABLE` | `404` | The offer exists but is off sale or has no price right now. Nothing is charged; pick another offer. |
 | `METHOD_NOT_ALLOWED` | `405` | The path exists but does not take this method. The `Allow` header lists the methods it does take. |
 | `CONFLICT` | `409` | A business rule refused the request: a duplicate, or an `Idempotency-Key` reused for a different payload. |
+| `OPERATION_IN_PROGRESS` | `409` | Another operation on the same proxy, or another IP check of yours, is still running. Retry in a minute with the same `Idempotency-Key`. |
 | `INSUFFICIENT_FUNDS` | `409` | Not enough balance. `details.required` is the amount needed. |
 | `MOBILE_PORTS_EXHAUSTED` | `409` | Mobile rotating proxies are out of stock for now. Refused before the order is created, so nothing is charged; try again later. |
-| `PROXY_EXPIRED` | `422` | An [extend](/api/orders/proxy-extend) of a proxy whose `expires_at` has been reached. Refused before anything is charged; order a new proxy instead. |
-| `OPERATION_HELD` | `422` | A paid change to a proxy (an extension, a bandwidth top-up) was charged, but the upstream provider's answer was lost, so it is not known whether it applied. The payment is held until support settles it: the change is confirmed, or the payment is returned to your balance. A retry with the same `Idempotency-Key` gets this answer again and is never charged twice. |
+| `PROXY_EXPIRED` | `422` | The proxy is past its end, or was released or refunded, so it can no longer be extended. Nothing is charged; order a new proxy. |
+| `PROXY_EXPIRY_CHANGED` | `409` | The extend named an `expected_expires_at` that is no longer the proxy's end, for example because auto-renew moved it. Nothing is charged; `details.expires_at` is the current end. |
+| `OPERATION_HELD` | `422` | A paid change to a proxy (an extension, a bandwidth top-up) was charged, but the proxy network's answer was lost, so it is not known whether it applied. The payment is held until support settles it: the change is confirmed, or the payment is returned to your balance. A retry with the same `Idempotency-Key` gets this answer again and is never charged twice. |
 | `RATE_LIMIT_EXCEEDED` | `429` | Too many requests. See below. |
-| `SERVICE_UNAVAILABLE` | `503` | A dependency we call could not be reached. |
-| `EXTERNAL_SERVICE_ERROR` | `503` | An upstream service answered, but with a failure. |
+| `SERVICE_UNAVAILABLE` | `503` | We are overloaded, or a dependency we call could not be reached. Retry after `Retry-After` seconds when the header is there. |
+| `EXTERNAL_SERVICE_ERROR` | `503` | A service we depend on answered, but with a failure. |
 | `INTERNAL_ERROR` | `500` | Unexpected fault on our side. |
 | `DATABASE_ERROR` | `500` | Unexpected storage fault on our side. |
 
 <Note>
   A missing resource and one owned by another account both answer `404`. That is
-  deliberate: a `403` here would confirm the id exists.
+  deliberate: a `403` here would confirm the id exists. The one exception is
+  `GET /wallet/transactions/{transaction_id}`, which answers `403` for another
+  account's transaction.
 </Note>
 
 When a `403` comes from a feature being switched off rather than from
@@ -78,8 +84,10 @@ through [`POST /users/me/reauth`](/api/auth/reauth) and repeat the call.
 
 ## Validation errors
 
-When a request fails field validation, `VALIDATION_ERROR` carries `details` as an
-**array** rather than an object — one entry per field that failed:
+When a request does not match the schema, `VALIDATION_ERROR` carries `details` as
+an **array** rather than an object, one entry per field that failed. A business
+rule that answers `VALIDATION_ERROR` keeps `details` an object, so check its type
+before you iterate:
 
 ```json
 {
@@ -93,7 +101,7 @@ When a request fails field validation, `VALIDATION_ERROR` carries `details` as a
         "code": "validation_error"
       }
     ],
-    "request_id": "01J8XZK4Q9F3T7B2M6N0PVWCEA"
+    "request_id": "req_3f9a1c7e5b204d68"
   }
 }
 ```
@@ -107,10 +115,16 @@ A request refused for another reason carries an object instead. It is empty unle
 
 Two limits apply, and either can produce a `429`.
 
-**A global limit** of 100 requests per 60 seconds, with a burst allowance of 10.
-It is counted per caller, identified in this order: your `X-API-Key`, then your
-authenticated user, then your IP address. An API key and a bearer token for the
-same account are therefore two separate budgets. An account holds at most 10 API
+**A global limit** per caller, by how the request is authenticated:
+
+| Caller | Requests a minute | Burst |
+| --- | --- | --- |
+| API key | 600 | 120 |
+| Signed-in session (bearer access token) | 300 | 120 |
+| No valid credentials, by IP address | 120 | 60 |
+
+An API key and a bearer token for the same account are two separate budgets; a
+request that carries both counts against the token. An account holds at most 10 API
 keys (see [Generate API key](/api/auth/generate-key)).
 
 **Per-route limits** on the expensive endpoints, which are much tighter. Each is
@@ -119,16 +133,26 @@ counted per caller and per route, on top of the global limit:
 | Route | Requests a minute | Burst | Why |
 | --- | --- | --- | --- |
 | `POST /ip-check` | 5 | 2 | Each call waits on three live third-party lookups. |
+| `POST /ip-check/sources`, `GET /ip-check/echo` | 30 | 10 | Free, so the limit is looser than the check's. |
 | `POST /webhooks`, `PATCH /webhooks/{endpoint_id}` | 5 | 2 | The URL's host is resolved before the answer. |
+| `POST /webhooks/{endpoint_id}/rotate-secret` | 5 | 2 | Rotations are rare. |
+| `POST /webhooks/{endpoint_id}/test` | 1 | 0 | Each call waits on your server. Counted per account. |
+| `POST /webhooks/{endpoint_id}/deliveries/{delivery_id}/resend` | 6 | 2 | Each call waits on your server. Counted per account. |
+| `POST /users/sign-up` | 5 | 3 | Also at most 5 sign-ups an hour from one IP address. |
+| `POST /users/sign-in` | 10 | 5 | Password hashing is deliberately slow. |
+| `POST /users/refresh` | 60 | 30 | Many sessions can share one address. |
+| `POST /users/forgot-password`, `/reset-password`, `/resend-verification` | 5 | 2 | These send email or hash a password. |
 | `POST /users/change-password`, `POST /users/me/reauth` | 5 | 2 | Password hashing is deliberately slow. |
 | `POST /payments/payment-intents` | 10 | 5 | Each call opens an invoice with the payment provider. |
 | `POST /orders` | 20 | 10 | Each call can open an invoice with the payment provider. |
-| `GET /orders/{order_id}` | 120 | 60 | A mobile rotating order is read live from the upstream pool. |
-| `POST /orders/{order_id}/auto-renew`, `/protocol`, `/sync`, `PUT /orders/{order_id}/whitelist` | 10 | 5 | Each change goes to the upstream pool. |
+| `GET /orders/{order_id}` | 120 | 60 | A mobile rotating order is read live from the proxy network. |
+| `POST /orders/{order_id}/auto-renew`, `/protocol`, `/sync`, `PUT /orders/{order_id}/whitelist` | 10 | 5 | Each change goes to the proxy network. |
 | `POST /orders/{order_id}/reset` | 60 | 30 | IP changes are often scripted across many ports. |
-| `POST /orders/{order_id}/auto-reset`, `/credentials`, `/signature`, `/tags`, `/release` | 10 | 5 | Each change goes to the upstream pool. |
+| `POST /orders/{order_id}/auto-reset`, `/credentials`, `/signature`, `/tags`, `/release` | 10 | 5 | Each change goes to the proxy network. |
+| `GET /orders/reset/{token}` | 10 | 5 | Each call changes a port's IP. |
+| `GET /orders/mobile-signatures` | 30 | 10 | The route needs no credentials. |
 
-The upstream pool's capacity is shared by every customer, which is why the
+The proxy network's capacity is shared by every customer, which is why the
 routes that reach it are limited per caller.
 
 A limit counted by IP address counts an IPv6 caller by its `/64`, so rotating
@@ -141,7 +165,7 @@ The delay is reported in both places a client might look:
 ```
 HTTP/1.1 429 Too Many Requests
 Retry-After: 30
-X-RateLimit-Limit: 100
+X-RateLimit-Limit: 600
 X-RateLimit-Remaining: 0
 X-RateLimit-Reset: 1756108800
 ```
@@ -152,7 +176,7 @@ X-RateLimit-Reset: 1756108800
     "code": "RATE_LIMIT_EXCEEDED",
     "message": "Rate limit exceeded. Please try again later.",
     "details": { "retry_after": 30 },
-    "request_id": "01J8XZK4Q9F3T7B2M6N0PVWCEA"
+    "request_id": "req_3f9a1c7e5b204d68"
   }
 }
 ```
@@ -196,7 +220,8 @@ separates them. Every exception carries `status_code`, `code`, `request_id` and
 the parsed `response_body` — read `details` from the last of those when you need
 it, for example `exc.response_body["error"]["details"]["required"]`.
 
-Retry `429`, `500` and `503`. Do not retry `4xx` codes other than `429` — the
-request will fail the same way until you change it. When retrying anything that
+Retry `429`, `500`, `503`, and a `409` whose code is `OPERATION_IN_PROGRESS`. Do
+not retry other `4xx` codes: the request will fail the same way until you change
+it. When retrying anything that
 spends money, send an `Idempotency-Key` so a retry cannot charge twice; see
 [Idempotency](/overview/idempotency).

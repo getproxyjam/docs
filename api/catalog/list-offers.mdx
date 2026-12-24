@@ -13,18 +13,18 @@ Returns the full proxy catalog grouped by `kind`. Use query parameters to filter
 
   `residential` is the static ISP product — the one on sale. `static` and
   `rotating` are **not** kinds; they are values of `mode`, and passing either
-  here matches nothing. See [Proxy types](/overview/proxy-types).
+  here answers `422`. See [Proxy types](/overview/proxy-types).
 </ParamField>
 
 <ParamField query="country" type="string">
-  Filter by ISO 3166-1 alpha-2 country code (e.g., `US`, `GB`, `DE`).
+  Filter by ISO 3166-1 alpha-2 country code, in uppercase (e.g., `US`, `GB`, `DE`).
 </ParamField>
 
 <ParamField query="region" type="string">
   Filter by region or state, matched exactly against `locations[].region`
   (max 100 characters). Can be used alone or together with `city` — together
   they must match the same location. Offers with an empty `locations` are
-  excluded.
+  excluded, which covers every datacenter and mobile rotating offer.
 </ParamField>
 
 <ParamField query="city" type="string">
@@ -83,7 +83,7 @@ Returns the full proxy catalog grouped by `kind`. Use query parameters to filter
           residential pool (`residential` + `rotating`).
         </ResponseField>
         <ResponseField name="ip_version" type="string">
-          IP version: `IPv4` or `IPv6`.
+          IP version: `IPv4` or `IPv6`. `null` for mobile rotating offers.
         </ResponseField>
         <ResponseField name="name" type="string">
           Display name of the offer. It is **not** a product name: for a
@@ -95,7 +95,8 @@ Returns the full proxy catalog grouped by `kind`. Use query parameters to filter
         </ResponseField>
         <ResponseField name="locations" type="array">
           Every region/city the offer's ISP is known to serve in
-          `country_code`. Empty when none is known. Because the order is
+          `country_code`. Empty when none is known, and always empty for
+          datacenter and mobile rotating offers. Because the order is
           placed by `offer_id` against the ISP's whole pool, a specific entry
           here is not a delivery guarantee — see the Note above.
 
@@ -111,7 +112,9 @@ Returns the full proxy catalog grouped by `kind`. Use query parameters to filter
           </Expandable>
         </ResponseField>
         <ResponseField name="is_available" type="boolean">
-          Whether the offer is currently purchasable.
+          Whether the offer is currently purchasable. Mobile rotating offers
+          read `false` while every mobile port is taken. Ordering an offer that
+          is off sale answers `404` with the code `OFFER_UNAVAILABLE`.
         </ResponseField>
         <ResponseField name="currency" type="string">
           The currency the option prices are in: `USD` or `STAR` (echoes the
@@ -184,9 +187,9 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
           "currency": "USD",
           "options": [
             {
-              "price": 5.38,
+              "price": 5.89,
               "period_days": 30,
-              "period_name": "30 days",
+              "period_name": "1 month",
               "tarification_index": 0
             }
           ]
@@ -203,9 +206,9 @@ with ProxyJamClient(api_key="pj_live_...") as proxyjam:
           "currency": "USD",
           "options": [
             {
-              "price": 4.9,
+              "price": 5.89,
               "period_days": 30,
-              "period_name": "30 days",
+              "period_name": "1 month",
               "tarification_index": 0
             }
           ]
