@@ -7,12 +7,18 @@ api: "POST /orders/{order_id}/auto-renew"
 Turns automatic renewal on or off. When it is on, the proxy is extended from your wallet before it expires. Works for ISP, datacenter and mobile rotating orders with `status: "provisioned"`; any other order status answers `422`.
 
 <Note>
-  **ISP and datacenter proxies** are renewed several days before their end, for the same period as the original order, at the price that order was placed at and in its currency. If the balance is short, auto-renew is switched off and you are notified.
+  **ISP and datacenter proxies** are renewed several days before their end, for the same period as the original order, at the price that order was placed at and in its currency. If the balance is short and there is no [saved card](#saved-card) to charge, auto-renew is switched off and you are notified.
 </Note>
 
 <Note>
   **Mobile rotating proxies** on a tariff of a day or longer are extended from your wallet shortly before the end of each cycle, on the tariff the proxy runs on, at the current price, in the order's currency. The time left on the ending cycle is not carried over: the new cycle starts when the renewal runs. If the balance is short, auto-renew is switched off, you are notified, and the proxy expires at the end of its cycle. A proxy on a tariff shorter than a day is not renewed.
 </Note>
+
+## Saved card
+
+If you have saved a card in the [dashboard](https://app.proxyjam.com/settings), an ISP or datacenter renewal in US dollars that the wallet cannot cover charges that card once for the missing amount plus the card payment fee. The money is added to your wallet, and a later run renews the proxy from it. If the card is declined, auto-renew is switched off and you are notified.
+
+Mobile rotating proxies are renewed from the wallet only. A card is saved and removed in the dashboard, not through the API.
 
 ## Path parameters
 

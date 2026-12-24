@@ -19,7 +19,7 @@ Initiates a payment through a provider. Returns a redirect URL that you send the
 ## Request body
 
 <ParamField body="provider_id" type="string" required>
-  Payment provider ID from `GET /payments/providers`. `wallet` is listed there but cannot be used for a top-up.
+  Payment provider ID from `GET /payments/providers`. `wallet` is listed there when you are signed in, but cannot be used for a top-up.
 </ParamField>
 
 <ParamField body="amount" type="integer" required>

@@ -18,7 +18,7 @@ This guide walks you through the full flow: create an account, browse the catalo
       }'
     ```
 
-    The password needs 10 to 128 characters with an uppercase letter, a lowercase letter, a number and a special character.
+    The password needs 8 to 128 characters with an uppercase letter, a lowercase letter, a number and a special character.
 
     The response (`201`) includes `access_token` and `refresh_token`. Save them. The access token lasts 15 minutes; get a new one with [`POST /users/refresh`](/api/auth/refresh).
 
@@ -131,7 +131,7 @@ This guide walks you through the full flow: create an account, browse the catalo
 
     To connect with these credentials, follow the setup for [cURL proxy options and DNS routing](https://guides.proxyjam.com/proxy-setup/scraping-data-extraction/curl-proxy-configuration/) or [Python with Requests, HTTPX and SOCKS](https://guides.proxyjam.com/proxy-setup/scraping-data-extraction/python-proxy-configuration-socks-http/).
 
-    An order that could not be provisioned becomes `provisioning_failed`, and a refund is issued or pending. A mobile rotating order returns [other field names](/api/orders/get-order).
+    An order that could not be provisioned becomes `provisioning_failed`, and the payment is returned to your balance. A mobile rotating order returns [other field names](/api/orders/get-order).
   </Step>
 </Steps>
 
