@@ -18,7 +18,7 @@ This guide walks you through the full flow: create an account, browse the catalo
       }'
     ```
 
-    The password needs 8 to 128 characters with an uppercase letter, a lowercase letter, a number and a special character.
+    The password needs 8 to 128 characters, and a common or simple one is refused. A mix of letters, numbers and special characters is best.
 
     The response (`201`) includes `access_token` and `refresh_token`. Save them. The access token lasts 15 minutes; get a new one with [`POST /users/refresh`](/api/auth/refresh).
 

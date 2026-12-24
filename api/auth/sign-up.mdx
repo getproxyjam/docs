@@ -13,7 +13,7 @@ Creates a new user account and returns JWT tokens. The user is active immediatel
 </ParamField>
 
 <ParamField body="password" type="string" required>
-  Account password: 8 to 128 characters with an uppercase letter, a lowercase letter, a number and a special character (``!@#$%^&*(),.?":{}|<>``). Common patterns are refused with `422`.
+  Account password: 8 to 128 characters. A common or simple password (one repeated character, a run such as `12345`, a word such as `password` or `qwerty` at the start) is refused with `422`. A mix of letters, numbers and special characters is best.
 </ParamField>
 
 <ParamField body="confirm_password" type="string">
