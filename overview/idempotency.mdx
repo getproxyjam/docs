@@ -54,12 +54,10 @@ Sending a **different** payload with a key you have already used answers `409`
 with `error.code` of `CONFLICT`. Keys are matched against a hash of the request,
 so this is detected even when the difference is a single character.
 
-<Warning>
-  `POST /orders` is the exception. When each proxy is its own order (every wallet
-  payment, and any order of one proxy), a key you have already used returns the
-  **original order** even if the new payload differs. Only an order of several
-  proxies paid as one payment answers `409`. Use a new key for every new order.
-</Warning>
+The same rule covers the key in the body of `POST /orders`: a repeat with any
+order field changed, such as the offer, the quantity, the tariff, the payment
+method or the promo code, answers `409` `CONFLICT` and places nothing. Use a new
+key for every new order.
 
 ## How long a key stays replayable
 

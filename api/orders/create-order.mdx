@@ -68,7 +68,7 @@ All three products are ordered here: ISP (`residential`), datacenter and mobile 
 </ParamField>
 
 <ParamField body="idempotency_key" type="string">
-  UUID for idempotent request handling. This endpoint reads the key from the body only: an `Idempotency-Key` header is ignored, so a retry that relies on it places and charges a second order.
+  UUID for idempotent request handling. Repeating the same request with the same key returns the orders it already placed; the same key with any other field changed answers `409` `CONFLICT` and places nothing. This endpoint reads the key from the body only: an `Idempotency-Key` header is ignored, so a retry that relies on it places and charges a second order.
 </ParamField>
 
 ## Response
@@ -121,7 +121,7 @@ All three products are ordered here: ISP (`residential`), datacenter and mobile 
 | `404` | `OFFER_UNAVAILABLE` | The offer exists but is off sale. |
 | `409` | `INSUFFICIENT_FUNDS` | The wallet does not cover the whole purchase. |
 | `409` | `MOBILE_PORTS_EXHAUSTED` | Not enough free mobile rotating ports. Nothing is charged. |
-| `409` | `CONFLICT` | A request with this `idempotency_key`, or another order of the same offer, is still being processed: retry. Or the payment the key opened has expired (`details.code` is `checkout_expired`): place the order with a new key. |
+| `409` | `CONFLICT` | A request with this `idempotency_key`, or another order of the same offer, is still being processed: retry. Or the key was already used for an order with different fields: send a new key for a new order. Or the payment the key opened has expired (`details.code` is `checkout_expired`): place the order with a new key. |
 | `422` | `VALIDATION_ERROR` | A field is invalid, or the chosen tariff is not sold. |
 | `429` | `RATE_LIMIT_EXCEEDED` | The rate limit below, or three card payments are already open: finish one, or wait for `Retry-After`. |
 

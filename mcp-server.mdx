@@ -305,10 +305,10 @@ summary: [auth.md](https://proxyjam.com/auth.md)).
   **Money-spending tools default to dry-run.** `create_proxy_order`,
   `extend_proxy_period`, and `buy_proxy_bandwidth` require
   `confirm=true` to actually charge the wallet. Without it they
-  return a preview and charge nothing: the offer with its tariffs and
-  your balances for a new order, the order as it is now for an extension
-  or extra traffic. A preview is not a final quote; see **Previews**
-  under [Orders](#orders). Always supply an `idempotency_key` (any unique string,
+  return a preview and charge nothing: the price, the offer with its
+  tariffs and your balances for a new order; the price and the order as
+  it is now for an extension; the order and a note on how it is charged
+  for extra traffic. See **Previews** under [Orders](#orders). Always supply an `idempotency_key` (any unique string,
   typically a UUIDv4) so retries replay the stored answer instead of
   double-charging.
 </Info>
@@ -394,12 +394,19 @@ the API mutation path.
   offers and must equal one of the offer's option periods exactly. With
   neither, a residential or datacenter order gets the 30-day option. A mobile
   option with `purchasable: false` keeps its place in the list but is not sold.
-- **Previews.** The `create_proxy_order` preview lists the offer with all its
-  tariffs and your wallet balances; it does not apply `tarification_index`
-  or `promo_code`. The other two return the order as it is now and no price.
-  A static proxy extends at the order's own monthly price, extra traffic
-  costs the order's price per included GB, and a mobile rotating proxy
-  extends at the price of the chosen option in `list_offers`.
+- **Previews.** The price is in `quote`, and `quote_note` says what the
+  figure leaves out or why there is none.
+  - `create_proxy_order`: `currency`, `price_per_proxy`, `quantity` and
+    `amount`, the price of all the proxies on the chosen tariff. A promo code
+    and any fee the payment page adds are not included. `quote` is `null` when
+    no tariff on sale in the offer matches the arguments. The preview also
+    lists the offer with all its tariffs and your wallet balances.
+  - `extend_proxy_period`: `currency`, `price`, `discount` and `amount`, which
+    is what the wallet is charged. `quote` is `null` for an extension paid in
+    Stars, which costs the Stars price of the chosen option.
+  - `buy_proxy_bandwidth`: `quote` is always `null`. Extra traffic costs the
+    order's own price per GB: what the order cost, divided by the GB it came
+    with.
 - **Extending.** Static (residential/datacenter) proxies extend by
   `months`; mobile rotating proxies extend by `tarification_index`, and
   only those can be paid with `payment_currency="STAR"`. A proxy that has
@@ -465,7 +472,10 @@ preview = await client.call_tool("create_proxy_order", {
     "payment_method": "wallet",
     # confirm omitted → defaults to false
 })
-# Returns: {"dry_run": true, "matched_offer": {...}, "your_wallets": [...]}
+# Returns: {"dry_run": true,
+#           "quote": {"currency": "USD", "price_per_proxy": "...",
+#                     "quantity": 5, "amount": "..."},
+#           "quote_note": "...", "matched_offer": {...}, "your_wallets": [...]}
 
 # 3. After the user approves, confirm with the SAME idempotency_key
 order = await client.call_tool("create_proxy_order", {
@@ -585,7 +595,8 @@ Every destructive tool that hits a `POST` endpoint takes
 `idempotency_key`. The MCP server forwards it as `Idempotency-Key` on
 the HTTP request, and the API persists `(key, response)` pairs.
 Replays return the original answer (so confirm=true on a previously
-created order won't double-charge).
+created order won't double-charge). The same key with different arguments
+is refused with `409` `CONFLICT`, and nothing is charged.
 
 Use a fresh key per **logical** operation:
 
