@@ -14,6 +14,9 @@ Notable changes to the ProxyJam API documentation. The format is based on
 
 ### Added
 
+- A new page, CLI (`/overview/cli`), for the `proxyjam` command, and the MCP tool
+  `reset_mobile_proxy_ip`.
+
 - A new page, Pay for an extension (`/api/orders/pay-for-extension`), and two-factor sign-in on the
   Sign in page.
 

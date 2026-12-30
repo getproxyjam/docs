@@ -175,7 +175,7 @@ must match a registered one exactly, apart from the loopback port.
 | `account:read` | always, with the other reads | profile, referrals, promo-code preview, IP-check history and quota | — |
 | `orders:read` | always, with the other reads, for a verified app; otherwise a separate *Show my orders and proxies* box, unticked, which ticking *Allow spending from my wallet* also ticks | orders, traffic, and proxy details **including logins and passwords** | `list_my_orders`, `get_order`, `get_my_traffic_summary`, `get_order_traffic` |
 | `wallet:read` | always, with the other reads | wallets, balances and transactions | `list_my_wallets`, `get_wallet_balance`, `list_wallet_transactions`, `get_transaction` |
-| `orders:write` | **off**: a separate *Allow spending from my wallet* box | spending, and every change to a paid service | `create_proxy_order`, `extend_proxy_period`, `buy_proxy_bandwidth`, `set_auto_renew`, `set_proxy_whitelist`, `change_proxy_protocol`, `sync_proxy_state` |
+| `orders:write` | **off**: a separate *Allow spending from my wallet* box | spending, and every change to a paid service | `create_proxy_order`, `extend_proxy_period`, `buy_proxy_bandwidth`, `set_auto_renew`, `set_proxy_whitelist`, `change_proxy_protocol`, `sync_proxy_state`, `reset_mobile_proxy_ip` |
 
 - **The other read scopes are granted together.** For an app ProxyJam has
   not verified (every app except claude.ai and ChatGPT signing in on their
