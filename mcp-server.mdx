@@ -4,7 +4,7 @@ description: "Use ProxyJam from Claude, ChatGPT, Cursor, OpenAI agents, or any M
 ---
 
 The MCP server is a Model Context Protocol façade over the public API.
-The catalog, order and wallet actions are exposed as 16 MCP **tools**, so
+The catalog, order and wallet actions are exposed as 17 MCP **tools**, so
 LLM agents can list catalog offers, place orders, manage proxies and
 inspect wallet balances directly, without you hand-writing HTTP calls.
 Seven [prompts](#prompts) cover the everyday jobs as ready-made commands.
@@ -320,15 +320,16 @@ When you signed in, each tool needs one scope:
 | `catalog:read` | `list_offers` |
 | `orders:read` | `list_my_orders`, `get_order`, `get_my_traffic_summary`, `get_order_traffic` |
 | `wallet:read` | `list_my_wallets`, `get_wallet_balance`, `list_wallet_transactions`, `get_transaction` |
-| `orders:write` (**Allow spending from my wallet**) | `create_proxy_order`, `extend_proxy_period`, `buy_proxy_bandwidth`, `set_auto_renew`, `set_proxy_whitelist`, `change_proxy_protocol`, `sync_proxy_state` |
+| `orders:write` (**Allow spending from my wallet**) | `create_proxy_order`, `extend_proxy_period`, `buy_proxy_bandwidth`, `set_auto_renew`, `set_proxy_whitelist`, `change_proxy_protocol`, `sync_proxy_state`, `reset_mobile_proxy_ip` |
 
 Every tool is listed whatever you granted; a call outside your scopes
 returns an error that names the missing one. An API key from the dashboard
 reaches every tool.
 
 Tools carry MCP annotations, so a client can tell them apart: the nine reads
-are `readOnlyHint: true`, and the three that spend money are
-`destructiveHint: true`. The four free settings tools are neither.
+are `readOnlyHint: true`. The three that spend money and the four that change
+a running proxy are `destructiveHint: true`, so a client may ask you first;
+`sync_proxy_state` is neither.
 
 ### Catalog
 
@@ -436,9 +437,11 @@ No dry-run because nothing is charged. A signed-in client still needs
 | `set_proxy_whitelist` | `order_id`, `whitelisted_ips` (list of IPv4/IPv6, max 256). Replaces the whole allowlist; an empty list clears it. |
 | `change_proxy_protocol` | `order_id`, `new_type` (`HTTP` / `SOCKS5`) |
 | `sync_proxy_state` | `order_id`. Refreshes the proxy's state from the proxy network. |
+| `reset_mobile_proxy_ip` | `order_id`. Gives a mobile rotating proxy a new IP address; the host, port and credentials stay the same. |
 
-`set_auto_renew` works on every order. The other three are for static
-(residential/datacenter) proxies; a mobile rotating order rejects them.
+`set_auto_renew` works on every order. `reset_mobile_proxy_ip` is for mobile
+rotating proxies only. The other three are for static (residential/datacenter)
+proxies; a mobile rotating order rejects them.
 
 A static proxy speaks one protocol at a time. `change_proxy_protocol`
 returns the host, port and credentials to use from then on, and the port can
@@ -617,9 +620,9 @@ The MCP server intentionally does **not** expose:
 Use the [dashboard](https://app.proxyjam.com) for these.
 
 Some calls an API key can make over HTTP have no tool either:
-[IP checks](/api/ip-check/check-ip), the
-[mobile rotating actions](/api/mobile/reset-proxy-ip) such as changing the
-IP, and [webhooks](/overview/webhooks). Use the HTTP API or the
+[IP checks](/api/ip-check/check-ip), the other
+[mobile rotating actions](/api/mobile/auto-reset-proxy-ip) such as changing
+the IP on a schedule, and [webhooks](/overview/webhooks). Use the HTTP API or the
 [Python SDK](/overview/python-sdk) for them.
 
 ## Troubleshooting

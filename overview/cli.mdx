@@ -1,0 +1,101 @@
+---
+title: "CLI"
+description: "Find, buy, test and export proxies from the terminal with the proxyjam command, made for AI agents."
+---
+
+`proxyjam` is a command line for AI agents that work in a terminal, such as Claude Code, Codex or Cursor. It does what the [MCP server](/mcp-server) does, with nothing to connect first, and two things a tool cannot do: it tests a proxy from your own computer, and it writes your proxies to a file without the passwords passing through the model.
+
+```bash
+npx -y proxyjam --help
+```
+
+It needs Node.js 22.19 or newer. To install it for good, run `npm install -g proxyjam`. The source is at [getproxyjam/cli](https://github.com/getproxyjam/cli).
+
+## Sign in
+
+```bash
+proxyjam login
+```
+
+The browser opens, and you choose what the CLI may do:
+
+- **Spending is off** until you tick **Allow spending from my wallet**. It is needed to buy and renew, and for every change to a proxy, such as its allowed IPs or protocol.
+- **Your orders** are needed to list, test and export proxies. When the page has a **Show my orders and proxies** box, tick it.
+
+`proxyjam status` shows what was granted, and `proxyjam logout` ends the connection.
+
+<Note>
+  `login` prints the address at once and waits up to 10 minutes for you, so an agent should run it in the background or with a long timeout. The browser has to be on the same computer.
+</Note>
+
+Where there is no browser, such as a cloud sandbox or a server, set `PROXYJAM_API_KEY` to an [API key](/overview/authentication). An API key can always spend the wallet.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `login`, `logout`, `status` | Sign in, sign out, see what you may do |
+| `offers [--kind --country --region --city]` | Proxies on sale, with prices |
+| `orders [--status --limit --cursor]` | Your orders; one order is one proxy |
+| `order <order_id>` | One order and its proxy |
+| `traffic [order_id]` | Traffic used in the last 7 days |
+| `balance [currency]` | Wallet balances |
+| `transactions [currency]`, `transaction <id>` | Wallet transactions |
+| `buy <offer_id> [--quantity --option]` | Buy proxies |
+| `extend <order_id> --months <n>` or `--option <n>` | Extend a proxy |
+| `bandwidth <order_id> <gb>` | Add traffic to a residential or datacenter proxy |
+| `auto-renew <order_id> on\|off` | Renewal from the wallet |
+| `allow-ips <order_id> <ip>...` or `--clear` | IP addresses allowed to use a proxy |
+| `protocol <order_id> http\|socks5` | Switch the protocol |
+| `sync <order_id>` | Reread a residential or datacenter proxy: its address, password and expiry |
+| `reset-ip <order_id>` | A new IP address for a mobile rotating proxy |
+| `check <order_id>` | Test a proxy from your computer: its IP address, country and speed |
+| `export [--out <file> --format plain\|url]` | All your proxies as `host:port:user:pass` or as URLs |
+
+`proxyjam <command> --help` shows the options of one command.
+
+## Buy a proxy
+
+`buy`, `extend` and `bandwidth` charge nothing on the first run. They show the price and the exact command that pays, with a `--key`:
+
+```bash
+proxyjam offers --kind residential --country US
+proxyjam buy <offer_id> --option <tarification_index> --quantity 2
+```
+
+Run the `confirm_command` from the answer to pay. If it ends without an answer, run it again at once with the same `--key`: a retry is not charged again. After a day, look at `transactions` first (`transactions STAR` for a payment in Stars). The CLI never repeats a payment by itself.
+
+`quote_note` says what the price leaves out. Extra traffic, and an extension paid in Stars, have no figure in the answer: there it says how the price is worked out.
+
+<Warning>
+  An agent with shell access can run the paying command too. If it should never spend your money, leave **Allow spending from my wallet** unticked when you sign in.
+</Warning>
+
+## Export proxies without showing passwords
+
+```bash
+proxyjam export --out proxies.txt
+```
+
+The file is readable by you alone (on Windows the permissions of the folder decide), and an existing file is not replaced without `--force`. In every other answer proxy passwords and IP reset links are `***` unless you add `--show-secrets`.
+
+## Output and exit codes
+
+Answers are JSON on stdout, one row per line. An error is one line of JSON on stderr: `{"error": {"code": ..., "message": ..., "hint": ...}}`.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Done |
+| `1` | Refused, or the proxy does not work |
+| `2` | Wrong arguments |
+| `3` | Sign-in needed |
+| `4` | Permission missing |
+| `5` | No answer from ProxyJam: a network problem, a timeout or a server error |
+
+## Environment variables
+
+| Variable | Meaning |
+| --- | --- |
+| `PROXYJAM_API_KEY` | Use this API key instead of the saved sign-in |
+| `PROXYJAM_CONFIG_DIR` | Where the sign-in is kept, in a file only you can read |
+| `HTTPS_PROXY`, `NO_PROXY` | The proxy your own network requires, for calls to ProxyJam |

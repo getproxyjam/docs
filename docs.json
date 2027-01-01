@@ -46,7 +46,8 @@
               "overview/quickstart",
               "overview/authentication",
               "overview/oauth",
-              "overview/python-sdk"
+              "overview/python-sdk",
+              "overview/cli"
             ]
           },
           {
